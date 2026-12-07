@@ -1,0 +1,180 @@
+# Clean Code Guidelines (Game Code)
+
+**Definition:** clean code is code that is easy to understand and easy to modify.
+**Decision test:** before applying or breaking any rule below, ask "does this make the code easier to understand and modify?" If yes, apply it. If a rule makes the code more complex in a specific case, do not follow it there. These are guidelines, not unbreakable laws.
+
+## Goals
+
+- **Rule:** Minimize complexity and mental load: a developer should be able to work on one piece of code while thinking only about that piece.
+  - **Why:** Projects that live for months must stay expandable; messy code is what turns prototypes into abandoned projects.
+- **Rule:** Write for the future reader, including yourself in a month.
+  - **Why:** Code is read far more often than it is written, and future you has none of today's context.
+- **Rule:** Do not treat "it works" as the finish line.
+  - **Why:** The compiler treats clean and messy code the same; the difference is how much time humans lose understanding and debugging it.
+- **Rule:** Do not mix clean-code decisions with performance decisions.
+  - **Why:** They are separate concerns. Clean code is not automatically fast or slow.
+
+## Naming
+
+- **Rule:** Names must say exactly what a variable represents or what a method does, with no guessing. Be descriptive and verbose.
+  - **Why:** Good names make intent obvious; naming is part of the architecture, not decoration.
+  ```csharp
+  // ✅ Good
+  float movementSpeed;
+  float attackStartDistance;
+  void UpdateHealthBar() { }
+  // ❌ Bad
+  float s;
+  float d;
+  void DoStuff() { }
+  ```
+- **Rule:** No abbreviations, acronyms, vowel-dropping, jokes or "clever" names. No single-letter names except loop iterators (`i`, `j`, `k`).
+  - **Why:** Names like `dst` are unreadable later (distance? destination? distribution?). A 20-character name is fine; compact names earn nothing.
+- **Rule:** Rename as soon as you find a better name, using the IDE rename refactoring.
+  - **Why:** Renaming updates every reference and takes seconds.
+- **Rule:** Pick one code style and follow it in every file, 100% of the time.
+  - **Why:** Consistency matters more than which style you choose. Reference style: classes, properties, events in `PascalCase`; constants in `UPPER_SNAKE_CASE`; fields and parameters in `camelCase`.
+
+## Decoupling
+
+- **Rule:** Keep classes as independent as possible; if two things can work without each other, separate them.
+  - **Why:** Tightly coupled classes force you to hold all of them in your head at once. Some coupling is unavoidable; minimize it.
+- **Rule:** Separate logic from visuals. Logic classes know nothing about animation, audio, UI or meshes; visual classes listen to logic and react.
+  - **Why:** The logic still compiles and works if you delete the visual class, and visual bugs can only live in visual classes.
+- **Rule:** Connect decoupled classes with events (the dependency points from listener to publisher, never the reverse).
+  ```csharp
+  // ✅ Good: logic only raises events
+  public class KeypadDoor : MonoBehaviour {
+      public event EventHandler OnCurrentCodeChanged;
+      public event EventHandler OnCorrectCodeEntered;
+  }
+  // Visual classes subscribe in Start(): KeypadDoorUI, KeypadDoorAnimations, KeypadDoorAudio
+  ```
+
+## Single Responsibility
+
+- **Rule:** One class does one thing; one method does one thing.
+  - **Why:** It limits what you must understand at once and makes bugs easy to locate.
+  ```csharp
+  // ❌ Bad: PlayerMovement also plays footsteps, starts animations and updates UI
+  // ✅ Good: PlayerMovement, PlayerSounds, PlayerVisuals
+  ```
+- **Rule:** If the most accurate name for a method contains "And" (for example `MovePlayerAndPlayFootstepSounds`), split it.
+  - **Why:** It is a quick heuristic that the method does more than one thing. Not absolute: do not split a 20-line method into five 2-line methods if that makes it harder to follow.
+
+## Information Hiding
+
+- **Rule:** Make everything `private` by default; expose only what other classes genuinely need.
+  - **Why:** With public fields, any class could have changed a value, so every bug could be anywhere. With private, a bug in `movementSpeed` must be inside that one class.
+- **Rule:** In Unity, keep fields private and expose them to the Inspector with `[SerializeField]`.
+  - **Why:** The editor can edit them while other classes cannot.
+  ```csharp
+  // ✅ Good
+  [SerializeField] private float movementSpeed;
+  // ❌ Bad
+  public float movementSpeed;
+  ```
+- **Rule:** When other code needs a value, add a `Get...` method (or property) only if truly required, and a `Set...` method only if something truly needs to write it.
+  - **Why:** Access through a method lets you add validation, access control, logging or events (for example, log who set speed to zero). A public field offers no such hook.
+  ```csharp
+  public float GetMovementSpeed() { return movementSpeed; }
+  public void SetMovementSpeed(float newSpeed) { movementSpeed = newSpeed; }
+  ```
+
+## One Source of Truth
+
+- **Rule:** Every piece of game data lives in exactly one place; everything else reads it instead of storing a copy.
+  - **Why:** Copies drift out of sync (health is 0 but the animator says not dead), and then nothing tells you which one is correct. With one owner, a wrong value can only come from that owner.
+  ```csharp
+  // ✅ Good: HealthBar, SaveSystem, DeathUI read PlayerHealth.GetCurrentHealth()
+  // ❌ Bad: PlayerHealth, HealthBar, SaveSystem and Animator each keep their own currentHealth
+  ```
+- **Rule:** Derive values instead of duplicating them.
+  - **Why:** For example, use `correctCode.Length` instead of a separate `int codeLength = 4`; changing the code then cannot break the length.
+
+## Comments & Self-Documenting Code
+
+- **Rule:** Make the code explain itself first; comments should be rare and explain **why**, never **what**.
+  - **Why:** Most code can be made clear with names and structure; comments should add only context the code cannot express.
+- **Rule:** Never write comments that:
+  - restate the code (`// add 10 to score`),
+  - are outdated (code says 5, comment says 10): the code is the source of truth,
+  - excuse a bad name (rename `d` to `pickupDistance` instead),
+  - explain tangled logic (extract it into a well-named method).
+  ```csharp
+  // ❌ Bad
+  // Check if close enough, key pressed and not blocked
+  if (distance < 2f && Input.GetKeyDown(KeyCode.E) && !isBlocked) { PickUpItem(); }
+  // ✅ Good
+  if (CanPickUpItem()) { PickUpItem(); }
+  ```
+- **Rule:** Do write comments that explain design decisions, non-obvious bug workarounds, ordering constraints, and class overviews or documentation.
+  - **Why:** They stop a future reader from "fixing" something that is intentional.
+  ```csharp
+  // Runs in LateUpdate so the camera moves after the player; Update causes jitter.
+  private void LateUpdate() { }
+  ```
+
+## Magic Numbers
+
+- **Rule:** Replace numbers whose meaning is unclear with named variables or constants. This includes arguments of method calls.
+  - **Why:** Named values explain themselves and show what is safe to change.
+  ```csharp
+  // ✅ Good
+  float movementSpeed = 5f;
+  float sprintMultiplier = 1.2f;
+  transform.position += moveDirection * movementSpeed * sprintMultiplier * Time.deltaTime;
+  // ❌ Bad
+  transform.position += moveDirection * 5f * 1.2f * Time.deltaTime;
+  ```
+
+## Strings as Identifiers
+
+- **Rule:** Use strings only for text shown to players. Never use them to identify objects, children, tags or types.
+  - **Why:** Lookalike strings (`"Player10"`, `"PlayerIO"`, `"Player1O"`, a trailing space) are all valid code, so the compiler cannot help and errors only appear at runtime. A trailing space in an object name can cost hours.
+- **Rule:** Do not use Unity tags or `transform.Find("name")`. Use direct references, marker components (`GetComponent` / `TryGetComponent`), enums or typed fields.
+  - **Why:** Tags are strings too. A "tag" is better modeled as an empty component, and checking for the component identifies the type.
+- **Rule:** When a string is unavoidable (Animator parameters, web APIs), define it once as a `const` and use only the constant.
+  - **Why:** A typo in the constant name is a compile error, and the string itself can be wrong in only one place.
+  ```csharp
+  // ✅ Good
+  private const string IS_OPEN = "IsOpen";
+  animator.SetBool(IS_OPEN, true);
+  // ❌ Bad
+  animator.SetBool("IsOpen", true);
+  ```
+
+## Composition over Inheritance
+
+- **Rule:** Prefer composition, typically with small interfaces, over inheritance hierarchies.
+  - **Why:** Inheritance forces classes to take all inherited behavior ("you wanted the banana but got the gorilla holding it and the whole jungle"). Composition adds only the behavior each object needs.
+  ```csharp
+  // ❌ Bad: Terminal : Interactable, forced to inherit an Open() that makes no sense
+  // ✅ Good
+  public interface IUnlockable { void Unlock(); }
+  public interface IOpenable { void Open(); }
+  public class Door : IUnlockable, IOpenable { }
+  public class Chest : IUnlockable, IOpenable { }
+  public class Terminal : IUnlockable { }
+  ```
+- **Rule:** Use inheritance only for small, specific cases where all subclasses truly share all of the base class's logic.
+  - **Why:** It is not always wrong; it is just the less common right answer. Unity itself is built on composition (a GameObject plus components).
+
+## Refactoring
+
+- **Rule:** Work in iterations: make it work, make it clean, then keep improving. Never leave the first draft as the final version.
+  - **Why:** The first version solves the problem and teaches you how; the second can use that knowledge. Final code is usually the result of several drafts.
+- **Rule:** Apply these refactoring steps continuously:
+  - rename variables, methods and classes,
+  - extract methods that do too much,
+  - split classes that do more than one job,
+  - merge code that was over-split,
+  - delete dead code left from abandoned experiments,
+  - simplify over-engineered abstractions.
+  - **Why:** Game development is iterative; unused code makes readers wonder whether it is intentional.
+- **Rule:** Typical refactor order for a messy class: fix names, reduce visibility, remove magic numbers and string identifiers, then split responsibilities and connect parts with events.
+  - **Why:** Names and access are the cheapest, highest-impact fixes and make the later splits easier.
+  ```csharp
+  // Before: one class with public fields (code, txt, anim, audio, isOpen) and mixed logic/UI/audio/animation
+  // After: KeypadDoor (logic + events), KeypadDoorUI, KeypadDoorAnimations, KeypadDoorAudio
+  ```

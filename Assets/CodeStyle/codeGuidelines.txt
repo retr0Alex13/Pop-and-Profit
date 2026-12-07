@@ -1,0 +1,233 @@
+# C# Coding Guidelines
+
+Guidelines, not laws: the goal is code that is easy to read and easy to change. Break a rule only with a concrete reason.
+
+## Core Principles
+
+- **Rule:** Optimize for readability and low complexity, never for compactness.
+  - **Why:** Code is read and modified far more often than it is written; fewer things that can change or connect means fewer bugs.
+- **Rule:** Get the feature working first, then refactor before moving on.
+  - **Why:** First drafts are rarely clean, but leaving messy working code in place makes every later change harder.
+- **Rule:** Rename, split and reorganize code whenever you find a better structure.
+  - **Why:** Code is a living thing; use the IDE rename refactoring so every reference updates safely.
+
+## Naming
+
+- **Rule:** Choose one naming style and apply it consistently across the whole codebase.
+  - **Why:** C# is case-sensitive and mixed styles cause confusion and real bugs.
+  - Style used by this guide (adjust to the project's `.editorconfig` if it differs):
+    - Methods, properties, events, types: `PascalCase`
+    - Parameters, local variables, fields: `camelCase`
+    - Constants: `UPPER_SNAKE_CASE`
+    - Interfaces: `I` prefix (`IAttackable`)
+    - Events: `On` + what happened (`OnPlayerDamaged`)
+- **Rule:** Spend time on a precise, descriptive name; long names are fine.
+  - **Why:** A 20-character name that says exactly what something is beats a short one that needs explaining.
+  ```csharp
+  // ✅ Good
+  private void PrintGreeting(string playerName, int playerAge) { }
+  // ❌ Bad
+  private void Pr(string gp, int a) { }
+  ```
+- **Rule:** Do not use single-letter names, acronyms or abbreviations. The only exception is `i` / `j` as loop iterators.
+  - **Why:** They look clear now but are unreadable weeks later.
+
+## Access Modifiers & Encapsulation
+
+- **Rule:** Default every field, method and type to `private`; widen access only when something genuinely needs it.
+  - **Why:** Limiting access limits connections between classes, which is the best tool for managing complexity as the project grows.
+- **Rule:** Always write the access modifier explicitly.
+  - **Why:** Defaults differ by construct (class members are private, interface members are public, top-level types are internal), so being explicit removes guesswork.
+- **Rule:** Do not make fields `public`. Keep the field private and expose methods, or a property with a restricted setter.
+  - **Why:** A public field can be modified from anywhere in the codebase; you lose control and must keep every class in mind.
+  ```csharp
+  // ✅ Good
+  public int Health { get; private set; }
+  // ❌ Bad
+  public int health;
+  ```
+- **Rule:** In Unity, do not make a field `public` just to see it in the Inspector; use a private field with `[SerializeField]`.
+  - **Why:** Public exposes it to every script, not only the editor.
+  ```csharp
+  // ✅ Good
+  [SerializeField] private float moveSpeed;
+  // ❌ Bad
+  public float moveSpeed;
+  ```
+- **Rule:** Use properties when you need validation or different access for get and set.
+  - **Why:** `get` and `set` can carry logic and have separate access levels (public get, private set).
+
+## Constants, Magic Values and Enums
+
+- **Rule:** Replace magic numbers with named constants or variables.
+  - **Why:** The name states the meaning, so the code reads like plain English.
+  ```csharp
+  // ✅ Good
+  const float ATTACK_DISTANCE = 5f;
+  if (distance < ATTACK_DISTANCE) Attack();
+  // ❌ Bad
+  if (distance < 5f) Attack();
+  ```
+- **Rule:** Never use strings to identify objects (child names, types, states); use direct references, component/script types, enums or tags. If a string is unavoidable, define it once as a constant.
+  - **Why:** String typos, wrong case or an invisible trailing space compile fine and fail only at runtime; a constant or type is checked by the compiler.
+- **Rule:** Use an `enum` instead of an `int` that encodes a meaning.
+  - **Why:** Named values need no memorized codes and no explanatory comments.
+  ```csharp
+  // ✅ Good
+  private enum PlayerAction { NoEnemy, NoPath, MovingToEnemy, Attacking }
+  // ❌ Bad
+  private int GetNextAction() { return 2; } // 2 means "moving to enemy"
+  ```
+- **Rule:** Mark data that must never change as `const` (compile-time value) or `readonly` (set once at declaration or in the constructor).
+  - **Why:** Fewer things that can change means simpler code. `const` works only for built-in types; use `readonly` for anything else or for values known only at runtime.
+
+## Methods
+
+- **Rule:** Each method does one thing. If the best name needs "And", split it.
+  - **Why:** Single-purpose methods are easier to name, test and reuse.
+- **Rule:** Keep methods short as a general guideline, but do not split a method if that makes it harder to follow.
+  - **Why:** Very large methods usually do several jobs; adapt the rule to the case.
+- **Rule:** Do not copy-paste the same code three or more times; extract a method.
+  - **Why:** Duplicates must be fixed everywhere and drift apart (DRY). Duplicating once or twice can be acceptable.
+- **Rule:** Use a local function to organize logic that only one method needs; use a lambda for short inline logic.
+  - **Why:** Local functions have a name and avoid delegate allocations; lambdas are best for quick one-liners such as button callbacks.
+
+## Classes & Types
+
+- **Rule:** Each class has a single responsibility.
+  - **Why:** Mixing concerns (for example enemy logic inside `Player`) makes classes grow and tangle.
+- **Rule:** Group data that belongs together into a custom type instead of passing several loose values.
+  - **Why:** Related data stays together and signatures stay short.
+  ```csharp
+  // ✅ Good
+  public void ShowStats(PlayerStats stats) { }
+  // ❌ Bad
+  public void ShowStats(int health, int mana, int stamina) { }
+  ```
+- **Rule:** Prefer composition (small interfaces per capability) over deep inheritance.
+  - **Why:** A class can implement many interfaces but inherit only once, and inheritance webs become messy. Use inheritance only when truly needed.
+  ```csharp
+  // ✅ Good
+  public class Player : IAttackable, IMovable, IHasInventory { }
+  public class Enemy : IAttackable, IMovable { }
+  ```
+- **Rule:** In inheritance, use `protected` only for members subclasses must customize, and `abstract` for base classes that must never be instantiated.
+  - **Why:** It keeps the exposed surface small and enforces the design.
+- **Rule:** Treat structs as immutable value types.
+  - **Why:** Structs are copied on assignment; mutating them causes confusion about whether you changed a copy or the original. Always keep in mind whether you hold a copy (value type) or a reference (class).
+- **Rule:** Mark as `static` only what belongs to the type itself; make a class `static` only if every member is static.
+  - **Why:** Static members have a single shared instance; non-static members exist per object.
+- **Rule:** Use generics to write reusable, type-safe code; name type parameters `T` (or `TUnit`, `T1`, `T2`) and add constraints (`where T : class`) when you need them.
+  - **Why:** One implementation works for any type, and the compiler rejects incompatible types.
+
+## Comments
+
+- **Rule:** Avoid comments; first try to make the code self-explanatory with better names.
+  - **Why:** Good names make code self-documenting, and comments go stale when the code changes.
+- **Rule:** When a comment is needed, explain **why**, never what the line does.
+  - **Why:** Restating the code is noise.
+  ```csharp
+  // ✅ Good
+  // Server rejects names over 16 characters, so trim before sending.
+  // ❌ Bad
+  int a = 5; // declare int a and set it to 5
+  ```
+
+## Control Flow & Loops
+
+- **Rule:** Always use braces for `if` bodies, even a single statement.
+  - **Why:** It is easy to add a second statement later and forget the braces.
+- **Rule:** Use `==` for comparison and `&&` / `||` for logical conditions.
+  - **Why:** `=` assigns, and `&` / `|` are bitwise operators with different behavior.
+- **Rule:** Put cheap or guarding conditions first in `&&` / `||` chains.
+  - **Why:** Evaluation is left to right and short-circuits, so expensive checks are skipped.
+- **Rule:** In loops, declare the counter before a `while` loop, start at 0, and verify the exit condition and the `<` vs `<=` bound.
+  - **Why:** Endless loops and off-by-one errors are the most common loop bugs.
+
+## Collections
+
+- **Rule:** Use `List<T>` when the size changes; use arrays only for fixed size.
+  - **Why:** Array size is fixed at creation and cannot change; lists add and remove elements automatically.
+- **Rule:** Check indexes against the length, and handle `IndexOf` returning `-1`.
+  - **Why:** Indexes start at 0, and out-of-range access throws an exception.
+- **Rule:** Use LINQ for quick queries, but avoid it in performance-critical code.
+  - **Why:** It can cost extra memory and CPU, and queries are deferred until enumerated.
+
+## Events & Delegates
+
+- **Rule:** Declare events with the `event` keyword, and make them public.
+  - **Why:** Only the owning class can invoke or clear it; other classes can only `+=` / `-=`.
+  ```csharp
+  // ✅ Good
+  public event EventHandler OnPlayerDamaged;
+  // ❌ Bad
+  public Action OnPlayerDamaged; // anyone can invoke or set it to null
+  ```
+- **Rule:** Name events `On` + event name in `PascalCase`; follow the standard `EventHandler` signature `(object sender, EventArgs e)` where possible.
+  - **Why:** It is the C# convention and subscribers know what to expect.
+- **Rule:** Always unsubscribe (`-=`) when the subscriber can be destroyed before the publisher.
+  - **Why:** Otherwise the event keeps calling a dead object, causing memory leaks and errors.
+- **Rule:** Use built-in delegates such as `Action` instead of declaring custom ones, unless you need something special.
+  - **Why:** Less boilerplate. Handler signatures must match the delegate.
+
+## Error Handling & Validation
+
+- **Rule:** Wrap risky operations (network calls, file I/O, external code) in `try/catch` and handle the failure; do not swallow exceptions silently.
+  - **Why:** An unhandled exception stops execution and can crash the whole program.
+- **Rule:** Order `catch` blocks from most specific to most general.
+  - **Why:** Every exception derives from `Exception`, so a general catch placed first makes the specific ones unreachable.
+- **Rule:** Put cleanup code in `finally` (or `using`); rethrow with `throw;` to preserve the stack trace; define custom exceptions by extending `Exception`.
+  - **Why:** `finally` always runs, even after `return` or an error.
+- **Rule:** Implement `IDisposable` for classes holding unmanaged resources and consume them with `using`.
+  - **Why:** It guarantees `Dispose` is called and prevents leaks.
+- **Rule:** Use `Debug.Assert` to check assumptions during development only; use `Trace.Assert` or a real exception for validation that must also run in release builds.
+  - **Why:** `Debug.Assert` is compiled out of release builds.
+
+## Namespaces
+
+- **Rule:** Resolve name collisions (for example `System.Random` vs `UnityEngine.Random`) by writing the fully qualified name instead of removing a `using`.
+  - **Why:** Removing a `using` can break other code that needs that namespace.
+  ```csharp
+  // ✅ Good
+  float value = UnityEngine.Random.value;
+  ```
+
+## Async & Multithreading
+
+- **Rule:** Use `async` / `await` and return `Task` instead of `void`; remember async is not multithreading.
+  - **Why:** `await` pauses the method without freezing the program and lets callers wait for completion.
+- **Rule:** Never let multiple threads modify the same data without synchronization.
+  - **Why:** Race conditions silently lose updates and give a different result each run.
+- **Rule:** Base the number of worker threads on the available CPU cores.
+  - **Why:** Extra threads beyond the core count add scheduling overhead, not speed.
+
+## Patterns
+
+- **Rule:** Use a Singleton only for something that must exist once (game manager, audio, input); keep it limited.
+  - **Why:** It is easy to reach but is global state: it couples classes, makes testing hard, and needs care with threads. Do not make every class depend on many singletons.
+  ```csharp
+  // ✅ Good (plain C#): private constructor, lazy creation
+  public class GameManager {
+      private static GameManager instance;
+      public static GameManager Instance {
+          get { return instance ??= new GameManager(); }
+      }
+      private GameManager() { }
+  }
+  ```
+  ```csharp
+  // ✅ Good (Unity): public getter, private setter, duplicate guard
+  public class GameManager : MonoBehaviour {
+      public static GameManager Instance { get; private set; }
+      private void Awake() {
+          if (Instance != null) {
+              Debug.LogError("More than one GameManager!");
+              Destroy(gameObject);
+              return;
+          }
+          Instance = this;
+      }
+  }
+  ```
+- **Rule:** Reach for established patterns instead of inventing solutions: events (Observer), object pooling (frequent spawn/destroy), Factory (single creation point), Command (undo/queued actions), dependency injection via interfaces (testing), Adapter/wrapper (third-party code).
+  - **Why:** They are proven solutions to common problems; you do not need to memorize them all.
