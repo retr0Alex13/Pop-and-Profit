@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 9d0fe454c844c934db8ec1dab303e2b3
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 232908
+  packageName: Lazy Fetcher
+  packageVersion: 1.1.0
+  assetPath: Assets/LazyFetcher/Editor/Scripts/Factories/PathFactory.cs
+  uploadId: 589567

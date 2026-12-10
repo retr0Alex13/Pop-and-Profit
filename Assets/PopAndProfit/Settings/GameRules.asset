@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e9a9c1a764ea3e4bbd4a74128ed950c, type: 3}
+  m_Name: GameRules
+  m_EditorClassIdentifier: Assembly-CSharp::PopAndProfit.GameRules
+  smallRewardChance: 0.28
+  rareRewardChance: 0.02
+  jackpotChance: 0.000001
+  smallReward: 3
+  rareReward: 25
+  jackpotReward: 1000000
+  startingBalance: 20
+  bottlePrice: 1
+  recycleValue: 1
+  tinCanPriceCents: 150
+  tinCanRecycleCents: 200
+  upgradePrices: 040000000a00000014000000
+  baseCarryCapacity: 2
+  carryIncrease: 2
+  baseMovementSpeed: 4
+  movementIncrease: 0.8
+  baseOpeningDuration: 2
+  openingIncrease: 0.5
