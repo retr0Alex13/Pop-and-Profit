@@ -12,7 +12,7 @@ Shader "PopAndProfit/InteractionOutline"
         {
             Name "Silhouette"
             Tags { "LightMode"="SRPDefaultUnlit" }
-            Cull Front
+            Cull Off
             ZWrite Off
             ZTest LEqual
             Stencil { Ref 128 ReadMask 128 WriteMask 0 Comp NotEqual Pass Keep }
@@ -24,16 +24,14 @@ Shader "PopAndProfit/InteractionOutline"
                 half4 _OutlineColor;
                 float _OutlineWidth;
             CBUFFER_END
+            float2 _OutlineOffset;
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
             struct Varyings { float4 positionCS : SV_POSITION; };
             Varyings Vertex(Attributes input)
             {
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
-                float3 normalVS = TransformWorldToViewDir(TransformObjectToWorldNormal(input.normalOS));
-                float2 projectedNormal = mul((float2x2)UNITY_MATRIX_P, normalVS.xy);
-                projectedNormal /= max(length(projectedNormal), 0.0001);
-                output.positionCS.xy += projectedNormal * (2.0 * _OutlineWidth / _ScreenParams.xy) * output.positionCS.w;
+                output.positionCS.xy += _OutlineOffset * (2.0 * _OutlineWidth / _ScaledScreenParams.xy) * output.positionCS.w;
                 return output;
             }
             half4 Fragment(Varyings input) : SV_Target { return _OutlineColor; }

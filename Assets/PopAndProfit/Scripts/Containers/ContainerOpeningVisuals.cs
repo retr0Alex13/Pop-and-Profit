@@ -15,17 +15,22 @@ namespace PopAndProfit
         private Vector3 restPosition;
         private Quaternion restRotation;
         private PlayerInventory inventory;
+        private AudioSource twist;
+        private float twistDuration;
 
         private void Awake()
         {
-            restPosition = cap.localPosition;
-            restRotation = cap.localRotation;
+            if (cap != null)
+            {
+                restPosition = cap.localPosition;
+                restRotation = cap.localRotation;
+            }
             inventory = FindFirstObjectByType<PlayerInventory>();
         }
 
         private void OnEnable()
         {
-            container.OnOpened += Detach;
+            container.OnOpened += FinishOpening;
             if (inventory != null)
             {
                 inventory.OnOpeningProgressChanged += UpdateHeldProgress;
@@ -34,7 +39,8 @@ namespace PopAndProfit
 
         private void OnDisable()
         {
-            container.OnOpened -= Detach;
+            StopTwist();
+            container.OnOpened -= FinishOpening;
             if (inventory != null)
             {
                 inventory.OnOpeningProgressChanged -= UpdateHeldProgress;
@@ -45,23 +51,54 @@ namespace PopAndProfit
         {
             if (bottle == container)
             {
-                SetProgress(progress);
+                SetProgress(progress, inventory.OpeningDuration, false);
             }
         }
 
-        public void SetProgress(float progress)
+        public void SetProgress(float progress, float duration, bool automatic)
         {
-            if (container.IsOpened || container.ContainerType == ContainerType.TinCan)
+            if (cap == null || container.IsOpened || container.ContainerType == ContainerType.TinCan)
             {
                 return;
             }
+            SetCapTwist(progress);
+            if (progress <= 0f || progress >= 1f) StopTwist();
+            else if (!twist) twist = ContainerOpeningAudio.Twist(container, automatic, duration, progress);
+            else if (!Mathf.Approximately(duration, twistDuration)) ContainerOpeningAudio.SyncTwist(twist, duration, progress);
+            twistDuration = duration;
+        }
+
+        private void StopTwist()
+        {
+            if (!twist) return;
+            twist.Stop();
+            Destroy(twist.gameObject);
+            twist = null;
+        }
+
+        private void SetCapTwist(float progress)
+        {
             cap.localRotation = restRotation * Quaternion.Euler(0f, progress * capTwistDegrees, 0f);
             cap.localPosition = restPosition + Vector3.up * (capLiftDistance * progress);
         }
 
-        private void Detach()
+        private void FinishOpening()
         {
+            if (cap == null)
+            {
+                return;
+            }
+            StopTwist();
             bool isCan = container.ContainerType == ContainerType.TinCan;
+            if (container.RetainsCap)
+            {
+                cap.localPosition = new Vector3(0f, .045f, -.25f);
+                cap.localRotation = restRotation * Quaternion.Euler(180f, 0f, 0f);
+                cap.GetComponent<Collider>().enabled = false;
+                cap.GetComponent<Rigidbody>().isKinematic = true;
+                cap.GetComponent<BottleCap>().FollowBottle(container);
+                return;
+            }
             cap.SetParent(null, true);
             if (isCan)
             {

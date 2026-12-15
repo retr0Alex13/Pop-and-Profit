@@ -9,6 +9,7 @@ namespace PopAndProfit
         [SerializeField] private Camera viewCamera;
         [SerializeField] private PlayerMovement movement;
         [SerializeField] private PlayerTools tools;
+        [SerializeField] private EquipmentShop equipmentShop;
         [SerializeField] private Transform conveyorRoot;
         [SerializeField] private Material frameMaterial;
         [SerializeField] private Material beltMaterial;
@@ -31,6 +32,11 @@ namespace PopAndProfit
         public string Feedback { get; private set; } = string.Empty;
         public void SetBuilding(bool building)
         {
+            if (building && equipmentShop != null)
+            {
+                equipmentShop.ResumePlacement(EquipmentKind.Conveyor);
+                building = false;
+            }
             IsBuilding = building;
             changedFrame = Time.frameCount;
             if (!building && preview != null) { preview.SetActive(false); }
@@ -62,6 +68,7 @@ namespace PopAndProfit
         }
         public ConveyorSegment TryPlace(Vector3 position, Quaternion orientation, ConveyorShape shape)
         {
+            if (equipmentShop != null) { ShowFeedback("Purchase and place conveyors through the Automation shop."); return null; }
             if (!CanPlace(position, orientation)) { ShowFeedback("BLOCKED / Clear this floor cell"); return null; }
             GameObject root = CreateVisual(shape, false);
             root.transform.SetParent(conveyorRoot, false);
@@ -71,11 +78,13 @@ namespace PopAndProfit
             collider.size = new Vector3(gridSize * .98f, surfaceHeight, gridSize * .98f);
             ConveyorSegment segment = root.AddComponent<ConveyorSegment>();
             segment.Configure(shape, gridSize, conveyorSpeed, surfaceHeight);
+            if (!root.TryGetComponent<MachineAudio>(out _)) root.AddComponent<MachineAudio>();
             ShowFeedback("CONVEYOR PLACED / Arrows show flow");
             return segment;
         }
         public bool TryRemove(ConveyorSegment segment)
         {
+            if (equipmentShop != null) { ShowFeedback("Use the machine Move action to reposition purchased conveyors."); return false; }
             if (segment == null) { return false; }
             if (segment.IsOccupied) { ShowFeedback("IN USE / Collect downstream output before removing"); return false; }
             segment.gameObject.SetActive(false);

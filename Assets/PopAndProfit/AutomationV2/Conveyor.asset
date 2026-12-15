@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b17f0445cdf27541b19627168c2de0c, type: 3}
+  m_Name: Conveyor
+  m_EditorClassIdentifier: Assembly-CSharp::PopAndProfit.EquipmentDefinition
+  kind: 2
+  displayName: Conveyor Belt
+  description: Press R to aim the exit. Turns automatically at a side connection.
+  price: 50
+  prefab: {fileID: 464157979954054230, guid: 4f043a4d7eb0e684a90e4275c7682a22, type: 3}
+  placementSize: {x: 1, y: 1.1, z: 1}
+  placementCenter: {x: 0, y: 0.55, z: 0}

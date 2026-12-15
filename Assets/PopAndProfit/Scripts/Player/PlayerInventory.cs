@@ -17,10 +17,13 @@ namespace PopAndProfit
         private int activeIndex;
         private float openingElapsed;
         private bool isOpening;
+        private BottleCap heldCap;
         public event Action OnBottleOpened;
         public event Action<Bottle, float> OnOpeningProgressChanged;
-        public Bottle ActiveBottle => bottles.Count == 0 ? null : bottles[activeIndex];
-        public int Count => bottles.Count;
+        private Bottle SelectedBottle => bottles.Count == 0 ? null : bottles[activeIndex];
+        public Bottle ActiveBottle => heldCap == null ? SelectedBottle : null;
+        public BottleCap HeldCap => heldCap;
+        public int Count => bottles.Count + (heldCap != null ? 1 : 0);
         public int Capacity => capacity;
         public float OpeningDuration => openingDuration;
         public float OpeningProgress => isOpening ? openingElapsed / openingDuration : 0f;
@@ -32,7 +35,12 @@ namespace PopAndProfit
             {
                 return false;
             }
-            if (bottles.Count >= capacity)
+            if (heldCap != null)
+            {
+                Feedback = "Drop the held cap [G] before collecting a container.";
+                return false;
+            }
+            if (Count >= capacity)
             {
                 Feedback = "Hands full. Drop [G] or recycle an empty container.";
                 return false;
@@ -44,9 +52,60 @@ namespace PopAndProfit
             bottles.Add(bottle);
             activeIndex = bottles.Count - 1;
             bottle.Hold(hand);
-            bottle.gameObject.SetActive(tools == null || !tools.OccupiesHands);
+            RefreshHeldItemVisibility();
             Feedback = bottle.IsOpened ? $"Empty {bottle.DisplayName} collected. Take it to the recycling bin." : (bottle.ContainerType == ContainerType.TinCan ? "Sealed can held. Click LMB to pop the tab." : "Sealed bottle held. Hold LMB to twist off the cap.");
             return true;
+        }
+        public bool TryPickUpCap(BottleCap cap)
+        {
+            if (!movement.CanAct || tools != null && tools.BlocksContainerInput || isOpening || cap == null || !cap.CanPickUp)
+            {
+                return false;
+            }
+            return TakeCapInHand(cap);
+        }
+        internal bool TryCollectDockedCap(BottleCap cap)
+        {
+            return cap != null && !isOpening && (tools == null || !tools.BlocksContainerInput) && TakeCapInHand(cap);
+        }
+        private bool TakeCapInHand(BottleCap cap)
+        {
+            if (heldCap != null || Count >= capacity)
+            {
+                Feedback = "Hands full. Drop an item [G] to pick up this cap.";
+                return false;
+            }
+            heldCap = cap;
+            cap.Hold(hand, viewCamera.transform.rotation);
+            RefreshHeldItemVisibility();
+            if (cap.IsRevealed)
+            {
+                InspectCap(cap.ReadableCode);
+            }
+            return true;
+        }
+        internal BottleCap RemoveHeldCap()
+        {
+            if (tools != null && tools.BlocksContainerInput)
+            {
+                return null;
+            }
+            BottleCap removedCap = heldCap;
+            heldCap = null;
+            RefreshHeldItemVisibility();
+            return removedCap;
+        }
+        public void RefreshHeldItemVisibility()
+        {
+            bool showHeldItem = tools == null || !tools.OccupiesHands;
+            if (SelectedBottle != null)
+            {
+                SelectedBottle.gameObject.SetActive(showHeldItem && heldCap == null);
+            }
+            if (heldCap != null)
+            {
+                heldCap.gameObject.SetActive(showHeldItem);
+            }
         }
         public void InspectCap(string code)
         {
@@ -85,30 +144,55 @@ namespace PopAndProfit
         }
         public bool DropActive()
         {
-            if (tools != null && tools.BlocksContainerInput || isOpening || ActiveBottle == null)
+            if (!movement.CanAct || tools != null && tools.BlocksContainerInput || isOpening)
+            {
+                return false;
+            }
+            Vector3 dropPosition = viewCamera.transform.position + viewCamera.transform.forward * .65f;
+            if (heldCap != null)
+            {
+                BottleCap droppedCap = RemoveHeldCap();
+                droppedCap.Drop(dropPosition);
+                Feedback = "Cap dropped. Use E to pick it up again.";
+                return true;
+            }
+            if (ActiveBottle == null)
             {
                 return false;
             }
             Bottle droppedBottle = RemoveActive();
-            droppedBottle.Drop(viewCamera.transform.position + viewCamera.transform.forward * .65f);
+            droppedBottle.Drop(dropPosition);
             Feedback = "Container dropped. Use E to pick it up again.";
             return true;
         }
         public Bottle RemoveActive()
         {
-            CancelOpening();
             Bottle removedBottle = ActiveBottle;
+            if (removedBottle == null)
+            {
+                return null;
+            }
+            CancelOpening();
             bottles.RemoveAt(activeIndex);
             activeIndex = 0;
-            if (ActiveBottle != null)
-            {
-                ActiveBottle.gameObject.SetActive(tools == null || !tools.OccupiesHands);
-            }
+            RefreshHeldItemVisibility();
             Feedback = ActiveBottle == null ? "Hands empty. Press E to interact with stock or a station." :
                 ActiveBottle.IsOpened ? "Empty container held. Scan its code or recycle it." :
                 ActiveBottle.ContainerType == ContainerType.TinCan ? "Sealed can held. Click LMB to pop the tab." :
                 "Sealed bottle held. Hold LMB to twist off the cap.";
             return removedBottle;
+        }
+        public Bottle RemoveFirstUnopened()
+        {
+            if (isOpening || heldCap != null) { return null; }
+            for (int i = 0; i < bottles.Count; i++)
+            {
+                if (bottles[i].IsOpened) { continue; }
+                if (ActiveBottle != null) { ActiveBottle.gameObject.SetActive(false); }
+                activeIndex = i;
+                return RemoveActive();
+            }
+            return null;
         }
         public void SetCapacity(int value)
         {
@@ -120,7 +204,7 @@ namespace PopAndProfit
         }
         private void Cycle()
         {
-            if (isOpening || bottles.Count < 2)
+            if (isOpening || heldCap != null || bottles.Count < 2)
             {
                 return;
             }

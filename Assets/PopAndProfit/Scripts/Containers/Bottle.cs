@@ -24,6 +24,10 @@ namespace PopAndProfit
         }
         public bool IsHeld => isHeld;
         public bool IsDocked => isDocked;
+        public BottleCap Cap => cap;
+        public bool RetainsCap { get; private set; }
+        public bool WasOpenedAutomatically { get; private set; }
+        internal void DetachRetainedCap(BottleCap detached) { if (detached == cap) { RetainsCap = false; } }
         public string RevealedCode => IsOpened ? code : string.Empty;
         public string Prompt => "Pick up " + (IsOpened ? "empty " : "sealed ") + DisplayName;
         public void Initialize(PlayerInventory playerInventory, CodeLedger codeLedger)
@@ -31,7 +35,10 @@ namespace PopAndProfit
             inventory = playerInventory;
             ledger = codeLedger;
             code = ledger.RegisterBottle();
-            cap.Initialize(code, inventory);
+            if (cap != null)
+            {
+                cap.Initialize(code, inventory);
+            }
         }
         public void Interact()
         {
@@ -73,20 +80,44 @@ namespace PopAndProfit
         }
         public bool Open()
         {
+            return Open(false);
+        }
+        public bool OpenInMachine()
+        {
+            return Open(true);
+        }
+        public void ReleaseRetainedCap(Vector3 position, Vector3 velocity)
+        {
+            if (!RetainsCap || cap == null || !cap.IsTravellingWith(this)) { return; }
+            RetainsCap = false;
+            cap.Drop(position);
+            cap.GetComponent<Rigidbody>().linearVelocity = velocity;
+            cap.GetComponent<Rigidbody>().angularVelocity = new Vector3(2f, 3f, 1f);
+        }
+        private bool Open(bool retainCap)
+        {
             if (IsOpened || !ledger.Reveal(code))
             {
                 return false;
             }
             IsOpened = true;
-            cap.Reveal();
-            if (isHeld)
+            WasOpenedAutomatically = retainCap;
+            RetainsCap = retainCap;
+            if (cap != null)
             {
-                inventory.InspectCap(code);
+                cap.Reveal();
+                if (isHeld)
+                {
+                    inventory.InspectCap(cap.ReadableCode);
+                }
             }
             OnOpened?.Invoke();
+            if (ContainerType == ContainerType.TinCan) ContainerOpeningAudio.PlayCan(this, WasOpenedAutomatically);
             return true;
+        }
+        private void OnDestroy()
+        {
+            if (cap != null && cap.IsTravellingWith(this)) { cap.Drop(cap.transform.position); }
         }
     }
 }
-
-

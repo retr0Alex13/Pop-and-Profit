@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace PopAndProfit
 {
@@ -7,6 +8,7 @@ namespace PopAndProfit
         [SerializeField] private GameRules rules;
         [SerializeField] private BottleStock stock;
         [SerializeField] private PlayerInventory inventory;
+        private readonly HashSet<Bottle> recycledBottles = new HashSet<Bottle>();
         public GameStatistics Statistics { get; } = new GameStatistics();
         public Wallet Wallet
         {
@@ -18,15 +20,21 @@ namespace PopAndProfit
         public string Feedback { get; private set; } = "Buy bottles or tin cans. Recycle empties for money.";
         private void OnEnable()
         {
-            inventory.OnBottleOpened += RecordOpening;
+            if (inventory != null)
+            {
+                inventory.OnBottleOpened += RecordOpening;
+            }
         }
         private void OnDisable()
         {
-            inventory.OnBottleOpened -= RecordOpening;
+            if (inventory != null)
+            {
+                inventory.OnBottleOpened -= RecordOpening;
+            }
         }
         public void RecordMachineOpening()
         {
-            Statistics.RecordOpening();
+            Statistics.RecordOpening(true);
         }
         private void RecordOpening()
         {
@@ -35,6 +43,14 @@ namespace PopAndProfit
         private void Awake()
         {
             Wallet = new Wallet(rules.StartingBalance);
+            Wallet.OnMoneyEarned += Statistics.RecordIncome;
+        }
+        private void OnDestroy()
+        {
+            if (Wallet != null)
+            {
+                Wallet.OnMoneyEarned -= Statistics.RecordIncome;
+            }
         }
         public RedemptionResult Redeem(string code)
         {
@@ -73,13 +89,26 @@ namespace PopAndProfit
         }
         public bool RecycleActiveBottle()
         {
-            if (inventory.ActiveBottle == null || !inventory.ActiveBottle.IsOpened)
+            return TryRecycle(inventory == null ? null : inventory.ActiveBottle);
+        }
+        public bool TryRecycle(Bottle bottle)
+        {
+            if (bottle == null || !bottle.IsOpened || bottle.IsHeld && (inventory == null || inventory.ActiveBottle != bottle))
             {
                 Feedback = "Hold an empty bottle or can to recycle. Sealed containers cannot be recycled.";
                 return false;
             }
-            decimal refund = RecycleValue;
-            Bottle bottle = inventory.RemoveActive();
+            recycledBottles.RemoveWhere(recycledBottle => recycledBottle == null);
+            if (!recycledBottles.Add(bottle))
+            {
+                return false;
+            }
+            decimal refund = rules.GetRecycleValue(bottle.ContainerType);
+            if (inventory != null && inventory.ActiveBottle == bottle)
+            {
+                inventory.RemoveActive();
+            }
+            bottle.gameObject.SetActive(false);
             Destroy(bottle.gameObject);
             Wallet.Credit(refund);
             Statistics.RecordRecycling();

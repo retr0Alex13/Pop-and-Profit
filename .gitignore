@@ -136,3 +136,14 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Local development scripts, artwork, and captures
+/AgentScripts/
+/ConceptArt/
+/Docs/
+/Screenshots/
+/SourceArt/
+/Tools/
+
+# Blender backup files
+*.blend[0-9]*

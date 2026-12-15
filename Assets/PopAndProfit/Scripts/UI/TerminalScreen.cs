@@ -13,6 +13,8 @@ namespace PopAndProfit
         [SerializeField] private UnityEngine.UI.Button buyButton;
         [SerializeField] private UnityEngine.UI.Button buyTinCanButton;
         [SerializeField] private TMP_Text balance;
+        [SerializeField] private TMP_Text monitorBalance;
+        private decimal? displayedBalance;
         [SerializeField] private TMP_Text shopFeedback;
         [SerializeField] private GameObject panel;
         [SerializeField] private TMP_InputField codeInput;
@@ -20,7 +22,7 @@ namespace PopAndProfit
         [SerializeField] private UnityEngine.UI.Button closeButton;
         [SerializeField] private TMP_Text feedback;
         [SerializeField] private TMP_Text inspectedCode;
-        [SerializeField] private HandheldCodeScanner handheldScanner;
+        [SerializeField] private HandheldScannerShop handheldScanner;
         [SerializeField] private UnityEngine.UI.Button pasteScannedCodeButton;
         public bool IsOpen => panel.activeSelf;
         private void Awake()
@@ -33,11 +35,12 @@ namespace PopAndProfit
             codeInput.onSubmit.AddListener(SubmitFromInput);
             panel.SetActive(false);
         }
+        public event System.Action Opened;
         public void Open()
         {
             panel.SetActive(true);
             movement.SetBlocked(true);
-            codeInput.ActivateInputField();
+            Opened?.Invoke();
             RefreshScannedCode();
         }
         public void PasteScannedCode()
@@ -94,12 +97,17 @@ namespace PopAndProfit
         }
         private void Update()
         {
+            if (monitorBalance != null && displayedBalance != economy.Wallet.Balance)
+            {
+                displayedBalance = economy.Wallet.Balance;
+                monitorBalance.text = Money.Format(displayedBalance.Value);
+            }
             if (IsOpen)
             {
                 balance.text = $"BALANCE  {Money.Format(economy.Wallet.Balance)}     STOCK  {stock.StockCount}/{stock.MaximumStock}";
                 shopFeedback.text = economy.Feedback;
-                buyButton.GetComponentInChildren<TMP_Text>().text = $"Buy bottle  /  {Money.Format(economy.BottlePrice)}";
-                buyTinCanButton.GetComponentInChildren<TMP_Text>().text = $"Buy tin can  /  {Money.Format(economy.TinCanPrice)}";
+                buyButton.GetComponentInChildren<TMP_Text>().text = $"Buy 1 bottle  /  {Money.Format(economy.BottlePrice)}";
+                buyTinCanButton.GetComponentInChildren<TMP_Text>().text = $"Buy 1 tin can  /  {Money.Format(economy.TinCanPrice)}";
             }
             if (IsOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
@@ -117,7 +125,3 @@ namespace PopAndProfit
         }
     }
 }
-
-
-
-

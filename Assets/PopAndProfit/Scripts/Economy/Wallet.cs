@@ -2,6 +2,7 @@ namespace PopAndProfit
 {
     public sealed class Wallet
     {
+        public event System.Action<decimal> OnMoneyEarned;
         public decimal Balance
         {
             get; private set;
@@ -34,6 +35,7 @@ namespace PopAndProfit
             }
             Balance += amount;
             TotalEarned += amount;
+            OnMoneyEarned?.Invoke(amount);
         }
     }
 }

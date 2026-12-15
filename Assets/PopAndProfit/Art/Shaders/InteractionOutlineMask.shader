@@ -8,7 +8,7 @@ Shader "PopAndProfit/InteractionOutlineMask"
             Tags { "LightMode"="SRPDefaultUnlit" }
             Cull Off
             ZWrite Off
-            ZTest LEqual
+            ZTest Always
             ColorMask 0
             Stencil { Ref 128 ReadMask 128 WriteMask 128 Comp Always Pass Replace }
             HLSLPROGRAM
