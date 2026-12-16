@@ -4,7 +4,7 @@ The applied warehouse follows `ConceptArt/LuckyPop/expanded-retro-warehouse.png`
 
 The following meshes were actually fetched through the Lazy Fetcher API, using the configured Main server (`wafflesgama/LazyFetcherLibrary`, branch `main`), into `Assets/PopAndProfit/Art/Fetched/`: StorageShelf_Medium, WheeledTrashcan_Medium, Cactus_single and WoodCrate_Regular. Source: https://github.com/wafflesgama/LazyFetcherLibrary — CC0-1.0; repository credits Kenney / Everything Library. These fetched meshes use new project-owned URP materials in this scene. Their source library and import files were not edited.
 
-Existing installed Asset Store assets reused: EKstudio/LowPoly Factory Machine Pack Demo (wooden pallets, wooden boxes, wall, barrel, machine and conveyor); PanoramicCartoonSkybox (CloudDay). The original pack licenses remain applicable. Original pack materials were preserved.
+The warehouse uses CloudDay from PanoramicCartoonSkybox under the original pack license. The teal wall uses a Unity cube and the TealSteel material from this project.
 
 Warehouse architecture, cabinet detailing, structural trusses, warm fixtures, open soda crates and branded faceted product meshes were authored through Unity Editor APIs. No paid assets, generated sounds, Blender dependency or automation logic were added.
 
