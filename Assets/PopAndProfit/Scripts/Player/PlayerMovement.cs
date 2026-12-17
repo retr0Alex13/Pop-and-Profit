@@ -38,6 +38,15 @@ namespace PopAndProfit
             Cursor.lockState = blocked ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = blocked;
         }
+        internal void VisitTestStation(Transform station)
+        {
+            characterController.enabled = false;
+            transform.SetPositionAndRotation(station.position, station.rotation);
+            verticalVelocity = 0f;
+            pitch = 9f;
+            view.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            characterController.enabled = true;
+        }
         public void SetMovementSpeed(float speed)
         {
             movementSpeed = Mathf.Max(1f, speed);
@@ -73,4 +82,3 @@ namespace PopAndProfit
         }
     }
 }
-

@@ -57,6 +57,12 @@ namespace PopAndProfit
             Feedback = "Buy conveyors in the terminal Automation shop first.";
             return false;
         }
+        internal void SupplyTestKit()
+        {
+            foreach (var item in definitions)
+                pending[item] = Mathf.Max(GetPendingCount(item), item.Kind == EquipmentKind.Conveyor ? 20 : 3);
+            OnChanged?.Invoke();
+        }
         internal bool ConsumePending(EquipmentDefinition definition)
         {
             int count = GetPendingCount(definition);

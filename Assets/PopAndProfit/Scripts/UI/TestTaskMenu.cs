@@ -101,6 +101,7 @@ namespace PopAndProfit
             PrototypePanelLayout.Button(panel, "Open terminal", new Vector2(0f, -100f), new Vector2(400f, 48f), OpenTerminal);
             PrototypePanelLayout.Button(panel, "Close / Resume", new Vector2(0f, -160f), new Vector2(400f, 48f), () => SetOpen(false));
             PrototypePanelLayout.Text(panel, "F1 to reopen  /  Escape to resume", new Vector2(0f, -215f), new Vector2(540f, 28f), 16f).alignment = TextAlignmentOptions.Center;
+            if (TryGetComponent<TestScenarios>(out var lab)) lab.BuildMenu(panel, this, movement);
             menuRoot.SetActive(false);
         }
 
