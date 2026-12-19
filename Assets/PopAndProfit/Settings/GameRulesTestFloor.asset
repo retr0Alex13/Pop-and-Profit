@@ -1,0 +1,197 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e9a9c1a764ea3e4bbd4a74128ed950c, type: 3}
+  m_Name: GameRulesTestFloor
+  m_EditorClassIdentifier: Assembly-CSharp::PopAndProfit.GameRules
+  smallRewardChance: 0.28
+  rareRewardChance: 0.02
+  jackpotChance: 0.000001
+  smallReward: 3
+  rareReward: 25
+  jackpotReward: 1000000
+  startingBalance: 20
+  bottlePrice: 1
+  recycleValue: 1
+  tinCanPriceCents: 150
+  tinCanRecycleCents: 200
+  v3: 1
+  campaignBalance: 1000
+  glassPriceCents: 500
+  glassRefundCents: 700
+  canFee: 50
+  glassFee: 300
+  canOpenings: 50
+  glassOpenings: 500
+  standardCrate: 24
+  glassCrate: 12
+  supplyCrateMaterial: {fileID: 2100000, guid: 6d3902cf84dedc64dae5e59bd8d4c28b, type: 2}
+  millionDollarCampaign: 0
+  promotionOpeningTarget: 10000
+  jackpotEarliestPercent: 75
+  ordinaryRewards:
+  - reward: 0
+    weight: 7309
+  - reward: 3
+    weight: 2300
+  - reward: 10
+    weight: 300
+  - reward: 25
+    weight: 80
+  - reward: 100
+    weight: 10
+  - reward: 500
+    weight: 1
+  plasticSeconds: 2
+  canSeconds: 0.5
+  glassSeconds: 1
+  factoryUpgrades:
+  - id: 1
+    kind: 0
+    name: Відкривання
+    description: Швидше відкривання тари.
+    unit: с
+    values:
+    - 3
+    - 2
+    - 1
+    - 0.5
+    prices: 2c010000ee020000d0070000i
+  - id: 2
+    kind: 1
+    name: Сканування
+    description: Швидше зчитування кодів.
+    unit: с
+    values:
+    - 2
+    - 1.5
+    - 1
+    - 0.5
+    prices: 5e0100002003000098080000i
+  - id: 3
+    kind: 3
+    name: Місткість
+    description: Більше місця для закритих напоїв.
+    unit: 
+    values:
+    - 20
+    - 40
+    - 80
+    - 160
+    prices: 9600000090010000e8030000i
+  - id: 4
+    kind: 3
+    name: Видача з бункера
+    description: Коротший інтервал між видачами.
+    unit: с
+    values:
+    - 2
+    - 1.5
+    - 1
+    - 0.5
+    prices: c8000000f4010000b0040000i
+  - id: 5
+    kind: 4
+    name: Переробка
+    description: Швидша переробка тари.
+    unit: с
+    values:
+    - 3
+    - 2
+    - 1
+    - 0.5
+    prices: 2c010000ee020000d0070000i
+  - id: 6
+    kind: 4
+    name: Місткість
+    description: Довша черга на переробку.
+    unit: 
+    values:
+    - 5
+    - 10
+    - 20
+    - 40
+    prices: 9600000090010000e8030000i
+  - id: 7
+    kind: 2
+    name: Конвеєр
+    description: Швидший рух на прямих і поворотах.
+    unit: м/с
+    values:
+    - 0.6
+    - 1
+    - 1.5
+    - 2
+    prices: c8000000f4010000dc050000i
+  - id: 8
+    kind: 5
+    name: Розмір замовлення
+    description: Більше одиниць у замовленні.
+    unit: 
+    values:
+    - 6
+    - 12
+    - 18
+    - 24
+    prices: fa00000058020000dc050000i
+  - id: 9
+    kind: 5
+    name: Постачання
+    description: Коротший інтервал між замовленнями.
+    unit: с
+    values:
+    - 10
+    - 8
+    - 6
+    - 4
+    prices: 2c010000ee020000d0070000i
+  - id: 10
+    kind: 5
+    name: Місткість постачальника
+    description: Більше місця для замовлень.
+    unit: 
+    values:
+    - 24
+    - 48
+    - 96
+    - 192
+    prices: c8000000f4010000b0040000i
+  - id: 11
+    kind: 0
+    name: Модуль банок
+    description: Усі відкривачі можуть обробляти банки.
+    unit: 
+    values:
+    - 0
+    - 1
+    prices: fa000000i
+  - id: 12
+    kind: 0
+    name: Модуль скла
+    description: Усі відкривачі можуть обробляти скло.
+    unit: 
+    values:
+    - 0
+    - 1
+    prices: ee020000i
+  upgradePrices: 040000000a00000014000000i
+  baseCarryCapacity: 2
+  carryIncrease: 2
+  baseMovementSpeed: 4
+  movementIncrease: 0.8
+  baseOpeningDuration: 2
+  openingFactors:
+  - 1
+  - 0.8
+  - 0.6
+  - 0.4
+  - 0.2
+  openingPrices: 0a000000190000004b00000096000000i

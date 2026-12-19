@@ -21,12 +21,22 @@ namespace PopAndProfit
         public Vector3 InputPosition => inputDock.position;
         public Vector3 InputDirection => inputDock.right;
         public MachineStatus Status => Count == 0 ? MachineStatus.WaitingForInput : Count >= Capacity ? MachineStatus.StorageFull : MachineStatus.Working;
-        public string Prompt => "Load empty bottle or can (" + Count + "/" + Capacity + ")";
+        public string Prompt => "Завантажити порожню тару (" + Count + "/" + Capacity + ")";
         public string Feedback => Status.ToString();
-        public void Configure(PlayerInventory playerInventory, GameEconomy gameEconomy) { inventory = playerInventory; economy = gameEconomy; }
+        public void Configure(PlayerInventory playerInventory, GameEconomy gameEconomy)
+        {
+            inventory = playerInventory;
+            economy = gameEconomy;
+            upgrades = MachineUpgrades.Bind(this, economy, EquipmentKind.Recycler, ApplyUpgrades);
+        }
+
+        private void ApplyUpgrades(GlobalUpgrades campaign)
+        {
+            Upgrades.ApplyProcessing(UpgradeId.RecyclerSpeed, ref elapsed, UpgradeId.RecyclerCapacity);
+        }
         public void Interact()
         {
-            if (inventory == null || inventory.ActiveBottle == null || !inventory.ActiveBottle.IsOpened || Count >= Capacity) { return; }
+            if (!isActiveAndEnabled || inventory == null || inventory.ActiveBottle == null || !inventory.ActiveBottle.IsOpened || Count >= Capacity) { return; }
             TryReceive(inventory.RemoveActive());
         }
         public bool CanReceive(Bottle bottle) => isActiveAndEnabled && bottle != null && bottle.IsOpened && Count < Capacity && !bottles.Contains(bottle);
@@ -38,10 +48,32 @@ namespace PopAndProfit
             bottles.Add(bottle);
             return true;
         }
+        internal void CaptureState(MachineSnapshot state)
+        {
+            state.stock = bottles.FindAll(bottle => bottle != null).ConvertAll(DockedStock.Capture).ToArray();
+            state.elapsed = elapsed;
+        }
+
+        internal void RestoreState(MachineSnapshot state, Dictionary<string, Bottle> world)
+        {
+            elapsed = state.elapsed;
+            foreach (DockedStock entry in state.stock)
+            {
+                Bottle bottle = world[entry.code];
+                bottle.Dock(inputDock);
+                bottles.Add(bottle);
+            }
+        }
+
         private void OnEnable() { ConveyorConnections.Register(this); }
         private void OnDisable() { ConveyorConnections.Unregister(this); }
         private void Update()
         {
+            if (Time.timeScale == 0f)
+            {
+                return;
+            }
+
             bottles.RemoveAll(bottle => bottle == null);
             if (Count == 0) { elapsed = 0f; return; }
             foreach (Bottle bottle in bottles)

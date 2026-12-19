@@ -32,11 +32,11 @@ namespace PopAndProfit
             var selector = PrototypePanelLayout.Panel(panel, "Scenario selector", new Vector2(450,500));
             selector.anchoredPosition = new Vector2(-545,0);
             selector.GetComponent<Image>().color = new Color32(12,40,49,255);
-            var title = PrototypePanelLayout.Text(selector,"TEST FLOOR",new Vector2(0,207),new Vector2(390,42),28);
+            var title = PrototypePanelLayout.Text(selector,"ТЕСТОВИЙ ЦЕХ",new Vector2(0,207),new Vector2(390,42),28);
             title.fontStyle = FontStyles.Bold;
             title.color = new Color32(131,227,205,255);
-            string[] labels = { "01   Manual play", "02   Production line", "03   Missing conveyor", "04   Corner conveyors", "05   Free build" };
-            string[] notes = { "Pick up stock, open, redeem and recycle.", "Run bottles and cans through all machines.", "B for a belt. R to point right in the yellow gap.", "Follow a batch through two opposite turns.", "B for 20 belts and 3 of each machine." };
+            string[] labels = { "01   Ручна гра", "02   Виробнича лінія", "03   Бракує конвеєра", "04   Повороти конвеєра", "05   Вільне будівництво" };
+            string[] notes = { "Візьміть напій, відкрийте, перевірте код і здайте тару.", "Проведіть пляшки й банки через усі машини.", "B — конвеєр. R — направо в жовтому проміжку.", "Простежте за партією на двох поворотах.", "B — 20 секцій і по 3 машини кожного виду." };
             for (int i=0;i<labels.Length;i++)
             {
                 int index=i;
@@ -45,7 +45,7 @@ namespace PopAndProfit
                 button.GetComponent<Image>().color=new Color32(30,99,101,255);
                 PrototypePanelLayout.Text(selector,notes[i],new Vector2(0,y-31),new Vector2(394,22),15);
             }
-            PrototypePanelLayout.Button(selector,"Reset entire test floor",new Vector2(0,-207),new Vector2(396,38),ResetFloor);
+            PrototypePanelLayout.Button(selector,"Скинути весь тестовий цех",new Vector2(0,-207),new Vector2(396,38),ResetFloor);
         }
 
         public void Visit(int index)

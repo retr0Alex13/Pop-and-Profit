@@ -17,7 +17,7 @@ namespace PopAndProfit
         public event Action<Bottle> OnPickedUp;
         public event Action OnOpened;
         public ContainerType ContainerType => containerType;
-        public string DisplayName => containerType == ContainerType.TinCan ? "tin can" : "bottle";
+        public string DisplayName => containerType == ContainerType.TinCan ? "банка" : containerType == ContainerType.Glass ? "скляна пляшка" : "пляшка";
         public bool IsOpened
         {
             get; private set;
@@ -29,15 +29,43 @@ namespace PopAndProfit
         public bool WasOpenedAutomatically { get; private set; }
         internal void DetachRetainedCap(BottleCap detached) { if (detached == cap) { RetainsCap = false; } }
         public string RevealedCode => IsOpened ? code : string.Empty;
-        public string Prompt => "Pick up " + (IsOpened ? "empty " : "sealed ") + DisplayName;
+        public string Prompt => "Взяти · " + (IsOpened ? "порожня " : "закрита ") + DisplayName;
         public void Initialize(PlayerInventory playerInventory, CodeLedger codeLedger)
         {
+            Initialize(playerInventory, codeLedger, containerType);
+        }
+        public void Initialize(PlayerInventory playerInventory, CodeLedger codeLedger, ContainerType type, bool starter = false)
+        {
+            if (ledger != null) return;
+            containerType = type;
+            if (type == ContainerType.Glass) ConfigureGlass();
             inventory = playerInventory;
             ledger = codeLedger;
-            code = ledger.RegisterBottle();
+            ledger.ActiveStock++;
+            code = ledger.RegisterBottle(starter && type == ContainerType.Bottle);
             if (cap != null)
             {
                 cap.Initialize(code, inventory);
+                cap.SourceType = containerType;
+                ledger.TrackCarrier(code, cap);
+            }
+        }
+        private void ConfigureGlass()
+        {
+            name = "Glass Bottle";
+            var properties = new MaterialPropertyBlock();
+            foreach (var mesh in GetComponentsInChildren<MeshRenderer>(true))
+            {
+                bool crown = cap != null && mesh.transform.IsChildOf(cap.transform);
+                if (!crown && mesh.name != "SmoothBottleShell") continue;
+                if (mesh.name == "CapCode") continue;
+                mesh.GetPropertyBlock(properties);
+                properties.SetColor("_BaseColor", crown ? new Color(.95f, .64f, .18f) : new Color(.11f, .55f, .36f, .68f));
+                properties.SetFloat("_Metallic", crown ? .75f : 0f);
+                properties.SetFloat("_Smoothness", .85f);
+                mesh.SetPropertyBlock(properties);
+                if (mesh.name == "CapRidge")
+                    mesh.transform.localScale = Vector3.Scale(mesh.transform.localScale, new Vector3(1.5f, .65f, 1.5f));
             }
         }
         public void Interact()
@@ -112,11 +140,50 @@ namespace PopAndProfit
                 }
             }
             OnOpened?.Invoke();
-            if (ContainerType == ContainerType.TinCan) ContainerOpeningAudio.PlayCan(this, WasOpenedAutomatically);
+            if (ContainerType != ContainerType.Bottle) ContainerOpeningAudio.PlayCan(this, WasOpenedAutomatically);
             return true;
         }
+        internal string SaveCode => code;
+        internal bool IsRecycled { get; set; }
+        internal BottleSnapshot CaptureState() => new BottleSnapshot
+        {
+            code = code,
+            type = containerType,
+            opened = IsOpened,
+            automatic = WasOpenedAutomatically,
+            active = gameObject.activeSelf,
+            pose = ObjectPose.Capture(transform, body)
+        };
+
+        internal void RestoreState(BottleSnapshot snapshot, PlayerInventory owner, CodeLedger savedLedger, bool hasAttachedCap)
+        {
+            containerType = snapshot.type;
+            if (containerType == ContainerType.Glass) ConfigureGlass();
+            inventory = owner;
+            ledger = savedLedger;
+            ledger.ActiveStock++;
+            code = snapshot.code;
+            IsOpened = snapshot.opened;
+            WasOpenedAutomatically = snapshot.automatic;
+            if (!hasAttachedCap && cap != null)
+            {
+                cap.gameObject.SetActive(false);
+                Destroy(cap.gameObject);
+                cap = null;
+            }
+            gameObject.SetActive(snapshot.active);
+            snapshot.pose.Restore(transform, body);
+        }
+
+        internal void RestoreCapReference(BottleCap restored, bool following)
+        {
+            cap = restored;
+            RetainsCap = following;
+        }
+
         private void OnDestroy()
         {
+            if (ledger != null) ledger.ActiveStock--;
             if (cap != null && cap.IsTravellingWith(this)) { cap.Drop(cap.transform.position); }
         }
     }

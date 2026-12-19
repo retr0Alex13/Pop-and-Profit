@@ -33,12 +33,23 @@ namespace PopAndProfit
         public bool IsOccupied => container != null;
         public Bottle Container => container;
         public ConveyorShape Shape => shape;
+        internal void BindUpgrades(GameEconomy economy)
+        {
+            MachineUpgrades.Bind(this, economy, EquipmentKind.Conveyor, ApplyUpgrades);
+        }
+
+        private void ApplyUpgrades(GlobalUpgrades campaign)
+        {
+            // Travel progress and the object's current transform remain unchanged.
+            speed = campaign.Value(UpgradeId.BeltSpeed);
+        }
         public float Speed => speed;
         public int Count => container != null ? 1 : 0;
         public int BufferCount => Count;
         public int Capacity => 1;
         public MachineUpgrades Upgrades => null;
         private bool blocked;
+        private bool pickupInProgress;
         public float DistanceMoved { get; private set; }
         public MachineStatus Status => container == null ? MachineStatus.WaitingForInput : blocked ? MachineStatus.OutputBlocked : MachineStatus.Working;
         public Vector3 InputPosition => transform.TransformPoint(new Vector3(0f, surfaceHeight, -length * .5f));
@@ -51,6 +62,62 @@ namespace PopAndProfit
         {
             length = Mathf.Max(.25f, segmentLength); speed = Mathf.Max(.1f, conveyorSpeed); surfaceHeight = height;
             SetShape(conveyorShape);
+        }
+        public bool Recover(PlayerInventory inventory)
+        {
+            return TryTake(container, inventory, false);
+        }
+        internal bool TryReceiveFromPlayer(PlayerInventory inventory, Bottle expectedContainer)
+        {
+            if (pickupInProgress || inventory == null || expectedContainer == null ||
+                !inventory.CanPlaceOnConveyor(expectedContainer) || !CanReceive(expectedContainer)) return false;
+
+            pickupInProgress = true;
+            try
+            {
+                Bottle removed = inventory.RemoveActive();
+                if (removed != expectedContainer)
+                {
+                    if (removed != null) inventory.TryPickUp(removed);
+                    return false;
+                }
+                if (!TryReceive(removed))
+                {
+                    inventory.TryPickUp(removed);
+                    return false;
+                }
+                inventory.NotifyConveyorPlacement();
+                return true;
+            }
+            finally
+            {
+                pickupInProgress = false;
+            }
+        }
+        internal bool TryTake(Bottle expectedContainer, PlayerInventory inventory, bool requirePlayerControl = true)
+        {
+            if (pickupInProgress || inventory == null || expectedContainer == null || container != expectedContainer ||
+                !expectedContainer.IsDocked || !inventory.CanTakeConveyorBottle(expectedContainer, requirePlayerControl)) return false;
+
+            pickupInProgress = true;
+            container = null;
+            blocked = false;
+            progress = 0f;
+            try
+            {
+                if (!inventory.TryPickUp(expectedContainer))
+                {
+                    container = expectedContainer;
+                    PositionContainer();
+                    return false;
+                }
+                inventory.NotifyConveyorPickup();
+                return true;
+            }
+            finally
+            {
+                pickupInProgress = false;
+            }
         }
         public bool CanReceive(Bottle bottle) => isActiveAndEnabled && bottle != null && container == null;
         public bool TryReceive(Bottle bottle)
@@ -66,10 +133,32 @@ namespace PopAndProfit
             container.transform.position = InputPosition;
             return true;
         }
+        internal void CaptureState(MachineSnapshot state)
+        {
+            if (container != null) state.stock = new[] { DockedStock.Capture(container) };
+            state.shape = shape;
+            state.elapsed = progress;
+            state.blocked = blocked;
+        }
+
+        internal void RestoreState(MachineSnapshot state, System.Collections.Generic.Dictionary<string, Bottle> world)
+        {
+            progress = state.elapsed;
+            blocked = state.blocked;
+            if (state.stock.Length == 0) return;
+            container = world[state.stock[0].code];
+            container.Dock(transform);
+        }
+
         private void OnEnable() { ConveyorConnections.Register(this); }
         private void OnDisable() { ConveyorConnections.Unregister(this); }
         private void Update()
         {
+            if (Time.timeScale == 0f)
+            {
+                return;
+            }
+
             DistanceMoved = 0f;
             if (container == null) return;
             var next = ConveyorConnections.ReadyReceiver(OutputPosition, OutputDirection, this, container);

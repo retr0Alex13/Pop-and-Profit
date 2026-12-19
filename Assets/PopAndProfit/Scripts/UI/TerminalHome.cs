@@ -1,85 +1,89 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using static PopAndProfit.PrototypePanelLayout;
+using static PopAndProfit.SodaUI;
+using static PopAndProfit.SodaHudGraphic;
 
 namespace PopAndProfit
 {
     public sealed partial class TerminalAutomationPanel
     {
-        private GameObject home, navigation;
-        private TMP_Text wallet;
-
-        private static TerminalArt Art(Transform parent, TerminalArt.Design design, float x, float y, float width, float height)
-        {
-            var graphic = new GameObject(design.ToString(), typeof(RectTransform), typeof(TerminalArt)).GetComponent<TerminalArt>();
-            graphic.rectTransform.SetParent(parent, false);
-            graphic.rectTransform.sizeDelta = new Vector2(width, height);
-            graphic.rectTransform.anchoredPosition = new Vector2(x, y);
-            graphic.design = design;
-            graphic.raycastTarget = design == TerminalArt.Design.Card;
-            return graphic;
-        }
-
-        private static TMP_Text Heading(Transform parent, string value, float x, float y, float width, int size)
-        {
-            var label = PrototypePanelLayout.Text(parent, value, new Vector2(x,y), new Vector2(width,54), size);
-            label.alignment = TextAlignmentOptions.Center;
-            label.fontStyle = FontStyles.Bold;
-            label.color = new Color32(255,245,227,255);
-            return label;
-        }
+        private const int CodesPage = 6;
+        private const int CampaignPage = 10;
+        private const int FactoryPage = 11;
+        private static readonly string[] Titles = { "Пляшки", "Обладнання", "Статистика", "Прогрес", "Інструменти", "Покращення", "Коди", "Постачальники", "Покращення", "Будівельний інвентар", "Кампанія", "Фабрика" };
+        private readonly RectTransform[] pages = new RectTransform[Titles.Length];
+        private readonly Button[] links = new Button[Titles.Length];
+        private TMP_Text wallet, heading;
+        private Button codesShortcut;
+        private int currentPage;
 
         private void CreateHome()
         {
-            navigation = Panel(terminalContent, "Navigation", new Vector2(1160,48)).gameObject;
-            ((RectTransform)navigation.transform).anchoredPosition = new Vector2(0,319);
-            var frame = Art(terminalContent, TerminalArt.Design.Frame, 0, 0, 1160,610).transform;
-            home = frame.gameObject;
-            Art(frame, TerminalArt.Design.Logo,-466,204,180,180).transform.localScale = Vector3.one*.36f;
-            Heading(frame,"Soda<color=#A2CD39>Factory</color>",-284,210,320,40);
-            Heading(frame,"$",306,210,42,30).color = new Color32(33,46,64,255);
-            wallet = Heading(frame,"",414,210,170,30);
-            wallet.enableAutoSizing = true;
-            wallet.fontSizeMin = 14;
-            wallet.fontSizeMax = 30;
-            string[] titles = {"Home","Bottles","Upgrades","Machines","Statistics","Progress","Tools","Close"};
-            int[] pages = {6,0,5,1,2,3,4,-1};
-            for(int i=0;i<titles.Length;i++)
+            foreach (Transform child in terminalContent) child.gameObject.SetActive(false);
+            foreach (var graphic in terminalContent.GetComponents<Graphic>()) graphic.enabled = false;
+            if (terminalContent.parent.TryGetComponent(out Image shade)) shade.color = new Color32(6,19,38,170);
+            terminalContent.sizeDelta = new Vector2(1162,648);
+            Surface(terminalContent, "Border",0,0,1165,651,new Color32(98,112,132,255),23);
+            Surface(terminalContent, "Desktop",0,0,1162,648,Base,22);
+            Surface(terminalContent, "Sidebar",-476,0,210,648,Rail,22);
+            Surface(terminalContent, "Top bar",0,287,1162,74,Rail,22);
+            Surface(terminalContent, "Separator",0,249,1156,1,Soft);
+            var badge = Surface(terminalContent,"Cap",-538,287,40,40,Amber,21);
+            Icon(badge,TerminalArt.Design.Bolt,0,21).color = Rail;
+            Left(terminalContent,"SodaOS",-425,287,164,20,Color.white).font = Face(800);
+            codesShortcut = Action(terminalContent,"Коди",274,287,78,34,()=>ShowCategory(CodesPage));
+            Icon(codesShortcut.transform,TerminalArt.Design.Code,-21,18);
+            codesShortcut.GetComponentInChildren<TMP_Text>(true).rectTransform.anchoredPosition = new Vector2(10,0);
+            Icon(terminalContent,TerminalArt.Design.Cash,340,28).rectTransform.anchoredPosition = new Vector2(340,287);
+            wallet = Label(terminalContent,"",422,287,140,44,18,Mint,TextAlignmentOptions.Right);
+            wallet.font = Face(800);
+            Action(terminalContent,"Esc   ×",527,287,62,34,terminal.Close);
+            Left(terminalContent,"Т Е Р М І Н А Л",-471,217,152,10,Muted);
+            int[] order = {CodesPage,0,8,1,4,FactoryPage,2,3,7,CampaignPage};
+            TerminalArt.Design[] icons = { TerminalArt.Design.Code, TerminalArt.Design.Drink, TerminalArt.Design.Improve,
+                TerminalArt.Design.Factory, TerminalArt.Design.ScanTool, TerminalArt.Design.Factory, TerminalArt.Design.Chart,
+                TerminalArt.Design.Check, TerminalArt.Design.Package, TerminalArt.Design.Bolt };
+            int row = 0;
+            for (int i=0;i<order.Length;i++)
             {
-                int page = pages[i];
-                void Select() { if(page < 0) terminal.Close(); else ShowCategory(page); }
-                PrototypePanelLayout.Button(navigation.transform,titles[i],new Vector2((i-3.5f)*145,0),new Vector2(139,40),Select);
-                if(i==0) continue;
-                if(i>=4)
-                {
-                    PrototypePanelLayout.Button(frame,titles[i],new Vector2((i-5.5f)*220,-224),new Vector2(203,40),Select);
-                    continue;
-                }
-                var card = Art(frame,TerminalArt.Design.Card,(i-2)*333,-30,300,302);
-                card.name = titles[i];
-                var button = card.gameObject.AddComponent<UnityEngine.UI.Button>();
-                button.targetGraphic = card;
-                var colors = button.colors;
-                colors.normalColor = new Color(.89f,.92f,.96f);
-                colors.highlightedColor = Color.white;
-                button.colors = colors;
-                button.onClick.AddListener(Select);
-                Art(card.transform,(TerminalArt.Design)(i+1),0,23,210,190);
-                Heading(card.transform,titles[i].ToUpperInvariant(),0,-102,280,30);
+                int id = order[i];
+                if (id == 7 && !economy.Rules.V3) continue;
+                if (id == CampaignPage && !economy.Stock.Ledger.CampaignEnabled) continue;
+                var button = links[id] = Action(terminalContent,Titles[id],-476,181-42*row++,182,36,()=>ShowCategory(id),Rail);
+                Icon(button.transform,icons[i],-68,19);
+                Style(button.GetComponentInChildren<TMP_Text>(true),18,0,136,38,14,Color.white,TextAlignmentOptions.Left);
             }
-            terminal.Opened += ShowHome;
-            ShowHome();
+            Left(terminalContent,"POP & PROFIT · V4",-475,-235,156,12,Muted,36);
+            var back = Action(terminalContent,"До складу",-476,-284,182,40,terminal.Close,Rail);
+            Icon(back.transform,TerminalArt.Design.Home,-68,19).color = Muted;
+            Style(back.GetComponentInChildren<TMP_Text>(true),18,0,136,38,14,Muted,TextAlignmentOptions.Left);
+            heading = Left(terminalContent,"",105,201,890,31,Color.white,54);
+            heading.font = Face(700);
+            for (int i=0;i<pages.Length;i++)
+                pages[i] = Surface(terminalContent,Titles[i]+" view",105,-65,906,490,Base);
         }
 
-        public void ShowHome() => ShowCategory(6);
-        private void OnDestroy() { if(terminal != null) terminal.Opened -= ShowHome; }
+        internal const int BuildPage = 9;
 
-        private static bool VisibleOn(string item, int page)
+        public void ShowHome() => ShowCategory(CodesPage);
+        private void OnDestroy() { if (terminal != null) terminal.Opened -= ShowHome; }
+
+        public void ShowCategory(int category)
         {
-            if (item == "Balance") return page == 0 || page == 5;
-            if (item == "TerminalTitle" || item == "CloseTerminal") return false;
-            return item.Contains("Upgrade") || item == "Statistics" ? page == 5 : page == 0;
+            if (category < 0 || category >= pages.Length || category == 7 && !economy.Rules.V3) return;
+            currentPage = category;
+            if (category == FactoryPage) nextFactoryRefresh = 0f;
+            heading.text = Titles[category];
+            for (int i=0;i<pages.Length;i++)
+            {
+                pages[i].gameObject.SetActive(i == category);
+                if (links[i] != null) Paint(links[i], i == category || i == 8 && category == 5 ? Amber : Rail);
+            }
+            Paint(codesShortcut, category == CodesPage ? Amber : Soft);
+            ShowUpgradePages(category);
+            Refresh();
+            if (category == CodesPage && terminal.IsOpen) terminal.FocusCodes();
         }
     }
 }

@@ -19,9 +19,12 @@ namespace PopAndProfit
         [SerializeField] private bool startOpen = true;
         private GameObject hudRoot;
         private GameObject menuRoot;
+        private RectTransform taskBar;
         private TMP_Text taskTitle;
         private TMP_Text taskDetail;
-        private TMP_Text progressText;
+        private TMP_Text progressText, rewardText, completionText;
+        private float completionUntil;
+        internal ObjectiveTracker Objectives => objectives;
         private TMP_Text menuTaskText;
         private TMP_Text menuWalletText;
         private Button completeTaskButton;
@@ -35,10 +38,11 @@ namespace PopAndProfit
             if (canvasRoot == null || objectives == null || movement == null) { enabled = false; return; }
             BuildInterface();
             if (objectives != null) { objectives.OnObjectiveChanged += Refresh; }
+            if (objectives.Milestones != null) objectives.Milestones.OnMilestoneCompleted += ShowCompletion;
             Refresh();
         }
 
-        private void Start() { SetOpen(startOpen); }
+        private void Start() { SetOpen(Debug.isDebugBuild && startOpen); }
 
         private void Update()
         {
@@ -48,14 +52,15 @@ namespace PopAndProfit
                 objectives.Refresh();
                 Refresh();
             }
-            if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame)
+            if (Debug.isDebugBuild && Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame)
             {
                 if (isOpen) { SetOpen(false); }
                 else if (CanOpen()) { SetOpen(true); }
             }
             if (isOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) { SetOpen(false); }
             bool gameplayVisible = !isOpen && !movement.IsBlocked && (terminal == null || !terminal.IsOpen) && (machinePanel == null || !machinePanel.IsOpen) && (placement == null || !placement.IsPlacing);
-            hudRoot.SetActive(gameplayVisible);
+            hudRoot.SetActive(gameplayVisible && !movement.IsPaused);
+            completionText.transform.parent.gameObject.SetActive(Time.unscaledTime < completionUntil);
         }
 
         public void SetOpen(bool open)
@@ -73,7 +78,9 @@ namespace PopAndProfit
 
         private bool CanOpen()
         {
-            return (terminal == null || !terminal.IsOpen) && (machinePanel == null || !machinePanel.IsOpen) && (placement == null || !placement.IsPlacing) && !movement.IsBlocked;
+            return !WarehouseSessionMenu.IsInstalled && !movement.IsOpening && !movement.IsPaused &&
+                (terminal == null || !terminal.IsOpen) && (machinePanel == null || !machinePanel.IsOpen) &&
+                (placement == null || !placement.IsPlacing) && !movement.IsBlocked;
         }
 
         private void BuildInterface()
@@ -81,26 +88,29 @@ namespace PopAndProfit
             hudRoot = new GameObject("Current Task HUD", typeof(RectTransform));
             RectTransform hud = (RectTransform)hudRoot.transform;
             hud.SetParent(canvasRoot, false);
-            hud.anchorMin = new Vector2(1f, 1f); hud.anchorMax = new Vector2(1f, 1f); hud.pivot = new Vector2(.5f, .5f);
-            hud.anchoredPosition = new Vector2(-219f, -220f); hud.sizeDelta = new Vector2(390f, 132f);
-            Image hudImage = hudRoot.AddComponent<Image>(); hudImage.color = new Color(.025f, .06f, .09f, .88f);
-            PrototypePanelLayout.Text(hud, "CURRENT TASK  •  F1 TEST MENU", new Vector2(0f, 45f), new Vector2(354f, 28f), 16f).alignment = TextAlignmentOptions.Center;
-            taskTitle = PrototypePanelLayout.Text(hud, "", new Vector2(0f, 15f), new Vector2(354f, 28f), 19f);
-            taskDetail = PrototypePanelLayout.Text(hud, "", new Vector2(0f, -18f), new Vector2(354f, 34f), 14f);
-            progressText = PrototypePanelLayout.Text(hud, "", new Vector2(0f, -52f), new Vector2(354f, 22f), 15f);
-
-            RectTransform panel = PrototypePanelLayout.Panel(canvasRoot, "TEST MENU", new Vector2(620f, 500f));
+            SodaHudGraphic.Place(hud,1,1,-193,-79,334,112);
+            SodaHudGraphic.Plate(hud,"Objective",0,0,334,112,SodaHudGraphic.Navy,16);
+            taskTitle = SodaUI.Left(hud,"",-46,32,210,16,Color.white);
+            rewardText = SodaHudGraphic.Label(hud,"",107,32,88,28,13,SodaHudGraphic.Amber,TextAlignmentOptions.Right);
+            taskDetail = SodaUI.Left(hud,"",0,6,302,12,SodaHudGraphic.Muted,28);
+            SodaUI.Left(hud,"Поточна ціль",-86,-20,130,12,SodaHudGraphic.Muted);
+            progressText = SodaHudGraphic.Label(hud,"",65,-20,174,23,13,Color.white,TextAlignmentOptions.Right);
+            taskBar = SodaUI.ProgressBar(hud,0,-37,302);
+            var toast = SodaHudGraphic.Plate(hud,"Objective confirmation",0,-82,334,44,SodaHudGraphic.Navy);
+            completionText = SodaHudGraphic.Label(toast.transform,"",0,0,310,40,14,SodaHudGraphic.Mint);
+            toast.gameObject.SetActive(false);
+            RectTransform panel = PrototypePanelLayout.Panel(canvasRoot, "ТЕСТОВЕ МЕНЮ", new Vector2(620f, 500f));
             panel.anchorMin = new Vector2(.5f, .5f); panel.anchorMax = new Vector2(.5f, .5f); panel.anchoredPosition = Vector2.zero;
             menuRoot = panel.gameObject;
-            PrototypePanelLayout.Text(panel, "TEST MENU", new Vector2(0f, 205f), new Vector2(540f, 46f), 30f).alignment = TextAlignmentOptions.Center;
-            PrototypePanelLayout.Text(panel, "Buttons below simulate progress for testing.", new Vector2(0f, 165f), new Vector2(540f, 28f), 16f).alignment = TextAlignmentOptions.Center;
+            PrototypePanelLayout.Text(panel, "ТЕСТОВЕ МЕНЮ", new Vector2(0f, 205f), new Vector2(540f, 46f), 30f).alignment = TextAlignmentOptions.Center;
+            PrototypePanelLayout.Text(panel, "Кнопки нижче імітують ігровий прогрес.", new Vector2(0f, 165f), new Vector2(540f, 28f), 16f).alignment = TextAlignmentOptions.Center;
             menuTaskText = PrototypePanelLayout.Text(panel, "", new Vector2(0f, 126f), new Vector2(540f, 36f), 18f);
             menuWalletText = PrototypePanelLayout.Text(panel, "", new Vector2(0f, 96f), new Vector2(540f, 24f), 15f);
-            PrototypePanelLayout.Button(panel, "+$1,000 test money", new Vector2(0f, 20f), new Vector2(400f, 48f), AddTestMoney);
-            completeTaskButton = PrototypePanelLayout.Button(panel, "Complete current task (TEST)", new Vector2(0f, -40f), new Vector2(400f, 48f), CompleteCurrentTaskForTest);
-            PrototypePanelLayout.Button(panel, "Open terminal", new Vector2(0f, -100f), new Vector2(400f, 48f), OpenTerminal);
-            PrototypePanelLayout.Button(panel, "Close / Resume", new Vector2(0f, -160f), new Vector2(400f, 48f), () => SetOpen(false));
-            PrototypePanelLayout.Text(panel, "F1 to reopen  /  Escape to resume", new Vector2(0f, -215f), new Vector2(540f, 28f), 16f).alignment = TextAlignmentOptions.Center;
+            PrototypePanelLayout.Button(panel, "+$1,000 для тестування", new Vector2(0f, 20f), new Vector2(400f, 48f), AddTestMoney);
+            completeTaskButton = PrototypePanelLayout.Button(panel, "Завершити завдання (тест)", new Vector2(0f, -40f), new Vector2(400f, 48f), CompleteCurrentTaskForTest);
+            PrototypePanelLayout.Button(panel, "Відкрити термінал", new Vector2(0f, -100f), new Vector2(400f, 48f), OpenTerminal);
+            PrototypePanelLayout.Button(panel, "Закрити й продовжити", new Vector2(0f, -160f), new Vector2(400f, 48f), () => SetOpen(false));
+            PrototypePanelLayout.Text(panel, "F1 — меню  /  Esc — продовжити", new Vector2(0f, -215f), new Vector2(540f, 28f), 16f).alignment = TextAlignmentOptions.Center;
             if (TryGetComponent<TestScenarios>(out var lab)) lab.BuildMenu(panel, this, movement);
             menuRoot.SetActive(false);
         }
@@ -125,15 +135,25 @@ namespace PopAndProfit
             if (taskTitle == null || objectives == null) { return; }
             taskTitle.text = objectives.Title;
             taskDetail.text = objectives.Detail;
-            progressText.text = objectives.IsComplete ? "All tasks complete" : $"Progress  {objectives.Progress:0} / {objectives.Target:0}";
-            menuTaskText.text = objectives.IsComplete ? "All tasks complete" : "Current: " + objectives.Title;
-            menuWalletText.text = economy == null || economy.Wallet == null ? "Wallet unavailable" : "Balance: " + Money.Format(economy.Wallet.Balance);
+            rewardText.text = objectives.ActiveMilestone == null ? "" : "+" + Money.Format(objectives.ActiveMilestone.Reward);
+            progressText.text = objectives.ProgressLabel;
+            SodaUI.FillProgress(taskBar,objectives.ProgressFraction);
+            menuTaskText.text = objectives.IsComplete ? "Усі завдання виконано" : "Завдання: " + objectives.Title;
+            menuWalletText.text = economy == null || economy.Wallet == null ? "Гаманець недоступний" : "Баланс: " + Money.Format(economy.Wallet.Balance);
             if (completeTaskButton != null) { completeTaskButton.interactable = !objectives.IsComplete; }
+        }
+
+        private void ShowCompletion(MilestoneDefinition milestone)
+        {
+            completionText.text = $"✓ {milestone.Name} · +{Money.Format(milestone.Reward)}";
+            completionUntil = Time.unscaledTime + 3.5f;
         }
 
         private void OnDestroy()
         {
-            if (objectives != null) { objectives.OnObjectiveChanged -= Refresh; }
+            if (objectives == null) return;
+            objectives.OnObjectiveChanged -= Refresh;
+            if (objectives.Milestones != null) objectives.Milestones.OnMilestoneCompleted -= ShowCompletion;
         }
     }
 }

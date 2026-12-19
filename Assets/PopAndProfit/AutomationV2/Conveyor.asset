@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Conveyor
   m_EditorClassIdentifier: Assembly-CSharp::PopAndProfit.EquipmentDefinition
   kind: 2
-  displayName: Conveyor Belt
-  description: Press R to aim the exit. Turns automatically at a side connection.
+  displayName: Конвеєр
+  description: R — повернути вихід. Поворот при боковому підключенні автоматичний.
   price: 50
   prefab: {fileID: 464157979954054230, guid: 4f043a4d7eb0e684a90e4275c7682a22, type: 3}
   placementSize: {x: 1, y: 1.1, z: 1}

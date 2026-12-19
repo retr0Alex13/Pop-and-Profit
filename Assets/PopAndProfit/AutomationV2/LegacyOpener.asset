@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: LegacyOpener
   m_EditorClassIdentifier: Assembly-CSharp::PopAndProfit.EquipmentDefinition
   kind: 0
-  displayName: Legacy Bottle Opener
+  displayName: Тестовий відкривач
   description: Original test station. Upgrades and contents stay with the machine
     when moved.
   price: 50

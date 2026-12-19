@@ -9,7 +9,7 @@ namespace PopAndProfit
         [SerializeField] private GameEconomy economy;
         [SerializeField] private TMP_Text display;
         [SerializeField] private TMP_Text lastResultDisplay;
-        public string LastScanResult { get; private set; } = "NO CAPS SCANNED";
+        public string LastScanResult { get; private set; } = "ЩЕ НЕМАЄ КОДІВ";
         [SerializeField] private Transform inputDock;
         [SerializeField] private Transform scanDock;
         [SerializeField] private Transform outputDock;
@@ -32,17 +32,29 @@ namespace PopAndProfit
         public MachineUpgrades Upgrades => upgrades != null ? upgrades : upgrades = GetComponent<MachineUpgrades>();
         public float ScanProgress => Count == 0 || isOutputReady ? 0f : Mathf.Clamp01(elapsed / Duration);
         private bool transferring;
+        private BottleCap scannedCap;
         public bool IsOutputReady => isOutputReady && !transferring;
         public MachineStatus Status => IsOutputReady ? MachineStatus.OutputBlocked :
             container != null || looseCap != null ? MachineStatus.Working : MachineStatus.WaitingForInput;
-        public string Feedback { get; private set; } = "SCANNER READY / Connect input";
+        public string Feedback { get; private set; } = "СКАНЕР ГОТОВИЙ / Під’єднайте вхід";
         public string Prompt => looseCap != null
-            ? isOutputReady ? "Collect scanned cap" : "Scanning cap"
-            : IsOutputReady ? "Collect scanned empty container" : "Automatic bottle input / Load loose cap";
-        public void Configure(PlayerInventory playerInventory, GameEconomy gameEconomy) { inventory = playerInventory; economy = gameEconomy; }
+            ? isOutputReady ? "Забрати перевірену кришку" : "Сканування кришки"
+            : IsOutputReady ? "Забрати перевірену тару" : CanReceiveFromPlayer(inventory != null ? inventory.ActiveBottle : null)
+                ? "Завантажити відкриту тару з приєднаною кришкою" : "Автоматична подача / Вставити кришку";
+        public void Configure(PlayerInventory playerInventory, GameEconomy gameEconomy)
+        {
+            inventory = playerInventory;
+            economy = gameEconomy;
+            upgrades = MachineUpgrades.Bind(this, economy, EquipmentKind.Scanner, ApplyUpgrades);
+        }
+
+        private void ApplyUpgrades(GlobalUpgrades campaign)
+        {
+            Upgrades.ApplyProcessing(UpgradeId.ScannerSpeed, ref elapsed);
+        }
         public void Interact()
         {
-            if (inventory == null) { return; }
+            if (!isActiveAndEnabled || inventory == null) { return; }
             if (looseCap != null)
             {
                 if (isOutputReady && inventory.TryCollectDockedCap(looseCap)) { ClearOutput(); }
@@ -56,11 +68,31 @@ namespace PopAndProfit
                 looseCap.Dock(ScanDock);
                 elapsed = 0f;
                 isOutputReady = false;
-                SetFeedback("SCANNING CAP...");
+                SetFeedback("СКАНУВАННЯ КРИШКИ…");
                 return;
             }
-            if (inventory.ActiveBottle != null) { SetFeedback("BOTTLES ENTER FROM THE AUTOMATIC OPENER"); }
+            if (inventory.ActiveBottle is Bottle held)
+            {
+                if (CanReceiveFromPlayer(held))
+                {
+                    Bottle removed = inventory.RemoveActive();
+                    if (removed == held)
+                    {
+                        container = held;
+                        container.Dock(ScanDock);
+                        elapsed = 0f;
+                        SetFeedback("СКАНУВАННЯ…");
+                        return;
+                    }
+                    if (removed != null) inventory.TryPickUp(removed);
+                }
+                SetFeedback("ПОТРІБНА ВІДКРИТА ТАРА З ПРИЄДНАНОЮ КРИШКОЮ");
+            }
         }
+        private bool CanReceiveFromPlayer(Bottle bottle) => isActiveAndEnabled && inventory != null && bottle != null &&
+            bottle.IsHeld && bottle.IsOpened && bottle.WasOpenedAutomatically && bottle.Cap != null &&
+            bottle.Cap.IsRevealed && bottle.Cap.IsTravellingWith(bottle) && !string.IsNullOrEmpty(bottle.Cap.ReadableCode) &&
+            Count == 0 && !isOutputReady;
         public bool CanReceive(Bottle bottle) => isActiveAndEnabled && bottle != null && !bottle.IsHeld && bottle.IsOpened && bottle.WasOpenedAutomatically && Count == 0 && !isOutputReady;
         public bool TryReceive(Bottle bottle)
         {
@@ -71,13 +103,51 @@ namespace PopAndProfit
             if (incoming) { container.transform.position = InputPosition; }
             container.gameObject.SetActive(true);
             elapsed = 0f;
-            SetFeedback("SCANNING...");
+            SetFeedback("СКАНУВАННЯ…");
             return true;
         }
+        internal void CaptureState(MachineSnapshot state)
+        {
+            if (container != null) state.stock = new[] { DockedStock.Capture(container) };
+            state.cap = looseCap != null ? looseCap.SaveCode : null;
+            state.scannedCap = scannedCap != null && container != null && scannedCap.IsTravellingWith(container) ? scannedCap.SaveCode : null;
+            state.elapsed = elapsed;
+            state.outputReady = isOutputReady;
+            state.transferring = transferring;
+            state.feedback = Feedback;
+            state.lastScan = LastScanResult;
+        }
+
+        internal void RestoreState(MachineSnapshot state, System.Collections.Generic.Dictionary<string, Bottle> world,
+            System.Collections.Generic.Dictionary<string, BottleCap> caps)
+        {
+            if (state.stock.Length != 0)
+            {
+                container = world[state.stock[0].code];
+                container.Dock(ScanDock);
+            }
+            if (!string.IsNullOrEmpty(state.cap))
+            {
+                looseCap = caps[state.cap];
+                looseCap.Dock(state.outputReady ? outputDock : ScanDock);
+            }
+            if (!string.IsNullOrEmpty(state.scannedCap)) scannedCap = caps[state.scannedCap];
+            elapsed = state.elapsed;
+            isOutputReady = state.outputReady;
+            transferring = state.transferring;
+            SetFeedback(state.feedback);
+            RememberResult(state.lastScan);
+        }
+
         private void OnEnable() { ConveyorConnections.Register(this); }
         private void OnDisable() { ConveyorConnections.Unregister(this); }
         private void Update()
         {
+            if (Time.timeScale == 0f)
+            {
+                return;
+            }
+
             if (container == null && looseCap == null)
             {
                 if (isOutputReady) { ClearOutput(); }
@@ -108,13 +178,13 @@ namespace PopAndProfit
             if (looseCap != null)
             {
                 looseCap.Dock(outputDock);
-                FinishScan(looseCap.ReadableCode, "NO READABLE CAP / COLLECT CAP");
+                FinishScan(looseCap.ReadableCode, "КОД НЕ ЗЧИТАНО / ЗАБЕРІТЬ КРИШКУ");
                 return;
             }
             BottleCap cap = container.Cap;
             string code = cap != null && cap.IsTravellingWith(container) ? cap.ReadableCode : string.Empty;
 
-            FinishScan(code, "NO READABLE CAP / COLLECT EMPTY");
+            FinishScan(code, "КОД НЕ ЗЧИТАНО / ЗАБЕРІТЬ ТАРУ");
         }
         private void FinishScan(string code, string noReadFeedback)
         {
@@ -122,37 +192,47 @@ namespace PopAndProfit
             if (string.IsNullOrEmpty(code))
             {
                 SetFeedback(noReadFeedback);
-                RememberResult("NO READABLE CAP");
+                RememberResult("КОД НЕ ЗЧИТАНО");
                 return;
             }
             RedemptionResult result = economy.Redeem(code);
-            SetFeedback(result.Status == RedemptionStatus.Winning ? "WIN! +" + Money.Format(result.Reward) :
-                result.Status == RedemptionStatus.Losing ? "VALID CODE / NO PRIZE" :
-                result.Status == RedemptionStatus.Duplicate ? "ALREADY SUBMITTED / NO PAYOUT" : "INVALID CODE / COLLECT EMPTY");
+            if (container != null && (result.Accepted || result.Status == RedemptionStatus.Duplicate))
+                scannedCap = container.Cap;
+            SetFeedback(result.Status == RedemptionStatus.Winning ? "ВИГРАШ! +" + Money.Format(result.Reward) :
+                result.Status == RedemptionStatus.Losing ? "КОД ДІЙСНИЙ / БЕЗ ВИГРАШУ" :
+                result.Status == RedemptionStatus.Duplicate ? "КОД ВЖЕ ПЕРЕВІРЕНО" : "НЕДІЙСНИЙ КОД / ЗАБЕРІТЬ ТАРУ");
             RememberResult(Feedback);
         }
         private void RememberResult(string result)
         {
             LastScanResult = result;
-            if (lastResultDisplay != null) { lastResultDisplay.text = "LAST CAP\n" + result; }
+            if (lastResultDisplay != null) { lastResultDisplay.text = "ОСТАННЯ КРИШКА\n" + result; }
         }
         private void ClearOutput()
         {
             transferring = false;
             container = null;
             looseCap = null;
+            scannedCap = null;
             isOutputReady = false;
-            SetFeedback("SCANNER READY / Connect input");
+            SetFeedback("СКАНЕР ГОТОВИЙ / Під’єднайте вхід");
         }
         private void DiscardScannedCap()
         {
             if (container == null) { return; }
+            if (scannedCap != null && scannedCap.IsTravellingWith(container)) scannedCap.RetireAfterScan();
             BoxCollider footprint = GetComponent<BoxCollider>();
             float frontEdge = footprint != null ? footprint.center.z - footprint.size.z * .5f - .15f : -1.1f;
             Vector3 releasePosition = transform.TransformPoint(new Vector3(0f, 1.25f, frontEdge));
             container.ReleaseRetainedCap(releasePosition, -transform.forward * .65f + Vector3.up * .2f);
         }
-        private void Start() { SetFeedback(Feedback); RememberResult(LastScanResult); }
+        private void Start()
+        {
+            if (display != null) display.font = SodaHudGraphic.Face();
+            if (lastResultDisplay != null) lastResultDisplay.font = SodaHudGraphic.Face();
+            SetFeedback(Feedback);
+            RememberResult(LastScanResult);
+        }
         private void SetFeedback(string value)
         {
             Feedback = value;

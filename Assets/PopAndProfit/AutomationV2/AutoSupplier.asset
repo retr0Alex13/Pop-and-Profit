@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b17f0445cdf27541b19627168c2de0c, type: 3}
+  m_Name: AutoSupplier
+  m_EditorClassIdentifier: Assembly-CSharp::PopAndProfit.EquipmentDefinition
+  kind: 5
+  displayName: Автопостачальник
+  description: Купує закриту тару й подає її в бункер.
+  price: 1500
+  prefab: {fileID: 3605069797863422448, guid: 4826fcc79576428bb6cb87cb176af6c9, type: 3}
+  placementSize: {x: 2, y: 2.2, z: 2}
+  placementCenter: {x: 0, y: 1.1, z: 0}

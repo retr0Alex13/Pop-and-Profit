@@ -27,6 +27,14 @@ namespace PopAndProfit
             return true;
         }
 
+        internal void GrantAdvance() => Balance += 1m;
+
+        internal void Restore(decimal balance, decimal earned)
+        {
+            Balance = balance;
+            TotalEarned = earned;
+        }
+
         public void Credit(decimal amount)
         {
             if (amount <= 0m)

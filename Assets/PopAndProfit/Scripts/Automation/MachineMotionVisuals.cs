@@ -59,7 +59,7 @@ namespace PopAndProfit
         }
         private void LateUpdate()
         {
-            if(machine==null) return;
+            if (machine == null || !((Behaviour)machine).isActiveAndEnabled) return;
             bool working=machine.Status==MachineStatus.Working || machine.Status==MachineStatus.StorageFull;
             if(conveyor!=null)
             {

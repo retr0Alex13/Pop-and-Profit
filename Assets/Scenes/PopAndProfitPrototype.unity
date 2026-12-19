@@ -3740,7 +3740,7 @@ Canvas:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 44696030}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_RenderMode: 0
   m_Camera: {fileID: 0}
@@ -3899,7 +3899,7 @@ MonoBehaviour:
   terminalAutomation: {fileID: 44696040}
   machinePanel: {fileID: 44696039}
   placement: {fileID: 1512137740}
-  startOpen: 1
+  startOpen: 0
 --- !u!114 &44696042
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -21464,7 +21464,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8ee970b6a07d326449d119346d387bdb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PopAndProfit.BottleStock
-  rules: {fileID: 11400000, guid: 0e43488a9b5a499499acd6ff9c01dafc, type: 2}
+  rules: {fileID: 11400000, guid: 96a33e40a7f94b7d9099e57356e3725b, type: 2}
   bottlePrefab: {fileID: 1925014518124603725, guid: 1656dc99b9341ee468e6e38f69cbf8f2, type: 3}
   tinCanPrefab: {fileID: 8081239501140961936, guid: 96f3b74d79e64ec4c8f6121c4bb48ce1, type: 3}
   slots:
@@ -108615,7 +108615,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 129382c6a80a3d5449cdfa13799bc61b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PopAndProfit.GameEconomy
-  rules: {fileID: 11400000, guid: 0e43488a9b5a499499acd6ff9c01dafc, type: 2}
+  rules: {fileID: 11400000, guid: 96a33e40a7f94b7d9099e57356e3725b, type: 2}
   stock: {fileID: 258613985}
   inventory: {fileID: 1512137736}
 --- !u!4 &1436207973
@@ -108645,7 +108645,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 80f966e1c3eecec489e2bea2cccbe33e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PopAndProfit.PlayerUpgrades
-  rules: {fileID: 11400000, guid: 0e43488a9b5a499499acd6ff9c01dafc, type: 2}
+  rules: {fileID: 11400000, guid: 96a33e40a7f94b7d9099e57356e3725b, type: 2}
   economy: {fileID: 1436207972}
   inventory: {fileID: 1512137736}
   movement: {fileID: 1512137733}
@@ -108670,6 +108670,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a999b6cc0e3cb4e4aabaf030274307c5, type: 2}
   - {fileID: 11400000, guid: 12074ce3a4dde4a48ad486797121b028, type: 2}
   - {fileID: 11400000, guid: 50ba7cc02151cbb499b4cbdbe26d55e0, type: 2}
+  - {fileID: 11400000, guid: 7f628dd4db4d419a91090c21444727cb, type: 2}
 --- !u!114 &1436207976
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -108685,32 +108686,32 @@ MonoBehaviour:
   economy: {fileID: 1436207972}
   milestones:
   - identifier: getting-started
-    name: Getting Started
-    description: Open 10 containers.
+    name: Перші кроки
+    description: Відкрити 10 одиниць
     metric: 0
     target: 10
     reward: 10
   - identifier: first-business
-    name: First Business
-    description: Recycle 100 containers.
+    name: Перші сто
+    description: Переробити 100 одиниць
     metric: 1
     target: 100
     reward: 50
   - identifier: going-automatic
-    name: Going Automatic
-    description: Automatically open 100 containers.
+    name: Автоматизація
+    description: Автоматично відкрити 100 одиниць
     metric: 2
     target: 100
     reward: 150
   - identifier: code-hunter
-    name: Code Hunter
-    description: Submit 250 codes, manually or automatically.
+    name: Мисливець за кодами
+    description: Перевірити 250 кодів вручну або автоматично
     metric: 3
     target: 250
     reward: 250
   - identifier: production-master
-    name: Production Master
-    description: Open 100 containers within 60 seconds.
+    name: Майстер виробництва
+    description: Відкрити 100 одиниць за 60 секунд
     metric: 4
     target: 100
     reward: 1000

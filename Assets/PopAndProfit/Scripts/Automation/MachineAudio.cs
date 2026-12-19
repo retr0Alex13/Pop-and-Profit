@@ -17,7 +17,7 @@ namespace PopAndProfit
             string clipName = machine switch
             {
                 ConveyorSegment => "Conveyor",
-                BottleHopper => "Hopper",
+                BottleHopper or AutoSupplier => "Hopper",
                 ContainerOpeningMachine => "Opener",
                 CodeScanner => "Scanner",
                 BottleRecycler => "Recycler",
@@ -76,7 +76,7 @@ namespace PopAndProfit
                     motor.pitch = Mathf.Min(3f, motor.clip.length / scanner.Duration);
                     motor.time = scanner.ScanProgress * motor.clip.length;
                 }
-                else motor.timeSamples = (GetInstanceID() & int.MaxValue) % motor.clip.samples;
+                else motor.timeSamples = (GetEntityId().GetHashCode() & int.MaxValue) % motor.clip.samples;
                 motor.Play();
             }
             float target = ContainerOpeningAudio.MotorGain(motor.transform.position);

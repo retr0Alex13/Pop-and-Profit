@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Hopper
   m_EditorClassIdentifier: Assembly-CSharp::PopAndProfit.EquipmentDefinition
   kind: 3
-  displayName: Bottle Hopper
-  description: Stores sealed bottles and cans; feeds connected equipment.
+  displayName: Бункер
+  description: Зберігає закриті напої й подає їх до обладнання.
   price: 150
   prefab: {fileID: 3605069797863422448, guid: d7e42331e41edfc418f906c8e58033b8, type: 3}
   placementSize: {x: 2, y: 2.2, z: 2}

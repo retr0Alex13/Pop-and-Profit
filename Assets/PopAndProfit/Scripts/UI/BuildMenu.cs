@@ -4,45 +4,68 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
 
+using static PopAndProfit.SodaUI;
+using static PopAndProfit.SodaHudGraphic;
+
 namespace PopAndProfit
 {
     public sealed class BuildMenu : MonoBehaviour
     {
-        [SerializeField] private RectTransform canvasRoot;
         [SerializeField] private EquipmentShop shop;
         [SerializeField] private EquipmentPlacement placement;
         [SerializeField] private PlayerMovement movement;
-        private GameObject panel;
+        private RectTransform page;
+        private TerminalScreen terminal;
+        private TerminalAutomationPanel navigation;
         private readonly List<Button> buttons = new List<Button>();
         private readonly List<TMP_Text> labels = new List<TMP_Text>();
         private int openedFrame;
-        public bool IsOpen => panel != null && panel.activeSelf;
+        public bool IsOpen => page != null && page.gameObject.activeInHierarchy;
 
-        private void Start()
+        internal void Layout(RectTransform root, TerminalScreen screen, TerminalAutomationPanel menu)
         {
-            panel = PrototypePanelLayout.Panel(canvasRoot, "Build inventory", new Vector2(760, 530)).gameObject;
-            PrototypePanelLayout.Text(panel.transform, "BUILD INVENTORY", new Vector2(0, 220), new Vector2(680, 40), 28);
-            PrototypePanelLayout.Text(panel.transform, "Select an owned structure. Buy more at the terminal.", new Vector2(0, 178), new Vector2(680, 30), 18);
-            for (int i = 0; i < shop.Definitions.Count; i++)
+            page = root;
+            terminal = screen;
+            navigation = menu;
+            const float step = 94;
+            var viewport = Surface(page, "Список обладнання",0,5,900,454,Base);
+            viewport.GetComponent<SodaHudGraphic>().raycastTarget = true;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            var list = Surface(viewport,"Обладнання",0,0,894,(shop.Definitions.Count+1)*step,Base);
+            list.anchorMin = list.anchorMax = list.pivot = new Vector2(.5f,1);
+            list.anchoredPosition = Vector2.zero;
+            scroll.content = list;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 42;
+            for (int i=0;i<shop.Definitions.Count;i++)
             {
-                EquipmentDefinition definition = shop.Definitions[i];
-                float vertical = 125 - i * 49;
-                labels.Add(PrototypePanelLayout.Text(panel.transform, "", new Vector2(-100, vertical), new Vector2(450, 45), 20));
-                buttons.Add(PrototypePanelLayout.Button(panel.transform, "Place 1", new Vector2(250, vertical), new Vector2(150, 44), () => Place(definition)));
+                var definition = shop.Definitions[i];
+                var row = Surface(list,definition.DisplayName,0,-40-i*step,894,80,Card);
+                row.anchorMin = row.anchorMax = new Vector2(.5f,1);
+                Left(row,definition.DisplayName,-140,13,580,17,Color.white);
+                labels.Add(Left(row,"",-140,-14,580,13,Muted));
+                buttons.Add(Action(row,"Розмістити",361,0,135,40,()=>Place(definition),Mint));
             }
-            PrototypePanelLayout.Button(panel.transform, "Close / B / Escape", new Vector2(0, -220), new Vector2(300, 42), () => SetOpen(false));
-            panel.SetActive(false);
+            var market = Surface(list,"Магазин",0,-40-shop.Definitions.Count*step,894,80,Card);
+            market.anchorMin = market.anchorMax = new Vector2(.5f,1);
+            Left(market,"Придбати обладнання", -140,0,580,17,Color.white);
+            Action(market,"Магазин",361,0,135,40,()=>navigation.ShowCategory(1));
             shop.OnChanged += Refresh;
+            Refresh();
         }
 
         public void SetOpen(bool open)
         {
-            if (panel == null || open == IsOpen || open && movement.IsBlocked) { return; }
-            if (open) { placement.CancelPlacement(); openedFrame = Time.frameCount; Refresh(); panel.transform.SetAsLastSibling(); }
-            panel.SetActive(open);
-            movement.SetBlocked(open);
-            Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = open;
+            if (page == null || open == IsOpen) return;
+            if (!open) { terminal.Close(); return; }
+            if (movement.IsBlocked || movement.IsOpening || movement.IsPaused) return;
+            placement.CancelPlacement();
+            openedFrame = Time.frameCount;
+            Refresh();
+            terminal.Open();
+            navigation.ShowCategory(TerminalAutomationPanel.BuildPage);
         }
 
         public bool Place(EquipmentDefinition definition)
@@ -55,7 +78,7 @@ namespace PopAndProfit
         private void Update()
         {
             if (IsOpen && Time.frameCount > openedFrame && Keyboard.current != null &&
-                (Keyboard.current.bKey.wasPressedThisFrame || Keyboard.current.escapeKey.wasPressedThisFrame)) { SetOpen(false); }
+                (Keyboard.current.bKey.wasPressedThisFrame)) { SetOpen(false); }
         }
 
         private void Refresh()
@@ -63,7 +86,7 @@ namespace PopAndProfit
             for (int i = 0; i < labels.Count; i++)
             {
                 int count = shop.GetPendingCount(shop.Definitions[i]);
-                labels[i].text = shop.Definitions[i].DisplayName + "  /  Owned: " + count;
+                labels[i].text = "В інвентарі · " + count;
                 buttons[i].interactable = count > 0;
             }
         }

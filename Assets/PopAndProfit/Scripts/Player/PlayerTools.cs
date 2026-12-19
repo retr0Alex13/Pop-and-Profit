@@ -15,24 +15,28 @@ namespace PopAndProfit
         [SerializeField] private EquipmentShop equipmentShop;
         [SerializeField] private BuildMenu buildMenu;
         private int changedFrame = -1;
+        public bool OwnsScanner => scanner != null && scanner.IsOwned;
         public bool ScannerEquipped { get; private set; }
         public bool CanAct => movement.CanAct;
-        public bool OccupiesHands => ScannerEquipped || builder.IsBuilding || placement != null && placement.IsPlacing;
+        public SupplyCrate Crate => inventory.Crate;
+        public bool OccupiesHands => Crate != null || ScannerEquipped || builder.IsBuilding || placement != null && placement.IsPlacing;
         public bool BlocksContainerInput => OccupiesHands || Time.frameCount <= changedFrame;
-        public string Hint => placement != null && placement.IsPlacing ? placement.Feedback :
+        public string Hint => Crate != null ? Crate.Contents + " / E · Завантажити бункер / G · Поставити" : placement != null && placement.IsPlacing ? placement.Feedback :
             equipmentShop != null && Time.time < shopHintUntil ? equipmentShop.Feedback : builder.IsBuilding ? builder.Feedback : ScannerEquipped ? scanner.Feedback :
-            scanner != null && scanner.IsOwned ? "Q  SCANNER   /   B  BUILD MENU" : "BUY HAND SCANNER AT TERMINAL / TOOLS   /   B  BUILD MENU";
+            scanner != null && scanner.IsOwned ? "Q · Сканер / B · Будівництво" : "B · Будівництво";
         private float shopHintUntil;
+        public HandheldCodeScanner OwnedScanner => OwnsScanner ? scanner : null;
         public BottleCap AimedCap => ScannerEquipped ? scanner.FindAimedCap() : null;
         public void RegisterScanner(HandheldCodeScanner purchased) { scanner = purchased; }
         public void EquipScanner()
         {
-            if (scanner == null || !scanner.IsOwned || !movement.CanAct || placement != null && placement.IsPlacing) { return; }
+            if (inventory.IsOpening || scanner == null || !scanner.IsOwned || !movement.CanAct || placement != null && placement.IsPlacing) { return; }
             builder.SetBuilding(false);
             SetScannerEquipped(true);
         }
         public void SetScannerEquipped(bool equipped)
         {
+            if (inventory.IsOpening) return;
             ScannerEquipped = equipped && scanner != null && scanner.IsOwned;
             if (scanner != null) { scanner.ShowInHand(ScannerEquipped); }
             RefreshHands();
@@ -45,7 +49,13 @@ namespace PopAndProfit
         }
         private void Update()
         {
-            if (!movement.CanAct) { return; }
+            if (Keyboard.current != null && Keyboard.current.pKey.wasPressedThisFrame &&
+                !movement.IsBlocked && !builder.IsBuilding && (placement == null || !placement.IsPlacing))
+            {
+                movement.TogglePause();
+                return;
+            }
+            if (!movement.CanAct || Crate != null || inventory.IsOpening) return;
             if (Keyboard.current != null && Keyboard.current.bKey.wasPressedThisFrame)
             {
                 SetScannerEquipped(false);

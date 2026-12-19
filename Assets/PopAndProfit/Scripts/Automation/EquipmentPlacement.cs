@@ -46,7 +46,7 @@ namespace PopAndProfit
 
         public bool BeginPlacement(EquipmentDefinition equipmentDefinition, EquipmentShop equipmentShop)
         {
-            if (equipmentDefinition == null || equipmentDefinition.Prefab == null || equipmentShop == null || equipmentShop.GetPendingCount(equipmentDefinition) <= 0) { return false; }
+            if (movement.IsOpening || movement.IsPaused || equipmentDefinition == null || equipmentDefinition.Prefab == null || equipmentShop == null || equipmentShop.GetPendingCount(equipmentDefinition) <= 0) { return false; }
             CancelPlacement();
             definition = equipmentDefinition;
             shop = equipmentShop;
@@ -56,7 +56,7 @@ namespace PopAndProfit
         }
         public bool BeginMove(EquipmentInstance instance)
         {
-            if (instance == null || instance.Definition == null || !instance.gameObject.activeInHierarchy) { return false; }
+            if (movement.IsOpening || movement.IsPaused || instance == null || instance.Definition == null || !instance.gameObject.activeInHierarchy) { return false; }
             CancelPlacement();
             definition = instance.Definition;
             movingInstance = instance;
@@ -151,7 +151,7 @@ namespace PopAndProfit
                 }
                 previewWasValid = valid;
             }
-            Feedback = definition.DisplayName + " / " + (valid ? "LMB PLACE" : "AIM AT CLEAR FLOOR") + " / R ROTATE / RMB OR ESC CANCEL";
+            Feedback = definition.DisplayName + " / " + (valid ? "ЛКМ · ВСТАНОВИТИ" : "ВКАЖІТЬ ВІЛЬНЕ МІСЦЕ") + " / R · ПОВОРОТ / ПКМ або ESC · СКАСУВАТИ";
             if (valid && Time.frameCount > changedFrame && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) { TryConfirmPlacement(position, orientation); }
         }
         public bool CanPlace(Vector3 position, Quaternion rotation)
@@ -194,7 +194,7 @@ namespace PopAndProfit
                 localOutput = new PlacementPort(source.InverseTransformPoint(output.Position), source.InverseTransformDirection(output.Direction));
             }
             // Equipment is stationary outside placement mode, so capture connections once per move or purchase.
-            foreach (EquipmentInstance instance in FindObjectsByType<EquipmentInstance>(FindObjectsSortMode.None))
+            foreach (EquipmentInstance instance in FindObjectsByType<EquipmentInstance>())
             {
                 if (instance == movingInstance || instance.transform == source || !instance.isActiveAndEnabled) { continue; }
                 IConveyorReceiver receiver = instance.GetComponent<IConveyorReceiver>();
@@ -206,6 +206,7 @@ namespace PopAndProfit
         {
             if (root.TryGetComponent(out ContainerOpeningMachine opener)) { output = new PlacementPort(opener.OutputPosition, opener.OutputDirection); return true; }
             if (root.TryGetComponent(out CodeScanner scanner)) { output = new PlacementPort(scanner.OutputPosition, scanner.OutputDirection); return true; }
+            if (root.TryGetComponent(out AutoSupplier supplier)) { output = new PlacementPort(supplier.OutputPosition, supplier.OutputDirection); return true; }
             if (root.TryGetComponent(out BottleHopper hopper)) { output = new PlacementPort(hopper.OutputPosition, hopper.OutputDirection); return true; }
             if (root.TryGetComponent(out ConveyorSegment conveyor)) { output = new PlacementPort(conveyor.OutputPosition, conveyor.OutputDirection); return true; }
             output = default;
@@ -306,6 +307,24 @@ namespace PopAndProfit
             }
             FinishPlacement();
         }
+        internal EquipmentInstance RestoreEquipment(EquipmentDefinition savedDefinition, MachineSnapshot state)
+        {
+            var staging = new GameObject("Equipment staging");
+            staging.SetActive(false);
+            GameObject created = Instantiate(savedDefinition.Prefab, state.position, state.rotation, staging.transform);
+            if (created.TryGetComponent(out ConveyorSegment belt)) belt.SetShape(state.shape);
+            if (!created.TryGetComponent(out EquipmentInstance instance))
+                instance = created.AddComponent<EquipmentInstance>();
+            instance.Configure(savedDefinition, this);
+            instance.RestoreId(state.id);
+            OnPlaced?.Invoke(instance);
+            instance.SetOperational(state.operational);
+            created.transform.SetParent(equipmentRoot, true);
+            created.SetActive(true);
+            Destroy(staging);
+            return instance;
+        }
+
         private void FinishPlacement()
         {
             if (preview != null) { Destroy(preview); }

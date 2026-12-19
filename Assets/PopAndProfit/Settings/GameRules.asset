@@ -28,5 +28,13 @@ MonoBehaviour:
   carryIncrease: 2
   baseMovementSpeed: 4
   movementIncrease: 0.8
+  canSeconds: 0.5
+  glassSeconds: 1
   baseOpeningDuration: 2
-  openingIncrease: 0.5
+  openingFactors:
+  - 1
+  - 0.8
+  - 0.6
+  - 0.4
+  - 0.2
+  openingPrices: 0a000000190000004b00000096000000i

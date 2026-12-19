@@ -9,11 +9,11 @@ namespace PopAndProfit
         [SerializeField] private GameEconomy economy;
         [SerializeField] private MilestoneDefinition[] milestones =
         {
-            new MilestoneDefinition("getting-started", "Getting Started", "Open 10 containers.", MilestoneMetric.OpenedBottles, 10, 10),
-            new MilestoneDefinition("first-business", "First Business", "Recycle 100 containers.", MilestoneMetric.RecycledBottles, 100, 50),
-            new MilestoneDefinition("going-automatic", "Going Automatic", "Automatically open 100 containers.", MilestoneMetric.AutomaticallyOpenedBottles, 100, 150),
-            new MilestoneDefinition("code-hunter", "Code Hunter", "Submit 250 codes, manually or automatically.", MilestoneMetric.SubmittedCodes, 250, 250),
-            new MilestoneDefinition("production-master", "Production Master", "Open 100 containers within 60 seconds.", MilestoneMetric.BottlesOpenedPerMinute, 100, 1000)
+            new MilestoneDefinition("getting-started", "Перші кроки", "Відкрити 10 одиниць", MilestoneMetric.OpenedBottles, 10, 10),
+            new MilestoneDefinition("first-business", "Перші сто", "Переробити 100 одиниць", MilestoneMetric.RecycledBottles, 100, 50),
+            new MilestoneDefinition("going-automatic", "Автоматизація", "Автоматично відкрити 100 одиниць", MilestoneMetric.AutomaticallyOpenedBottles, 100, 150),
+            new MilestoneDefinition("code-hunter", "Мисливець за кодами", "Перевірити 250 кодів вручну або автоматично", MilestoneMetric.SubmittedCodes, 250, 250),
+            new MilestoneDefinition("production-master", "Майстер виробництва", "Відкрити 100 одиниць за 60 секунд", MilestoneMetric.BottlesOpenedPerMinute, 100, 1000)
         };
         [SerializeField, Min(0)] private int openerRequiredSubmissions = 100;
         [SerializeField, Min(0)] private int scannerRequiredSubmissions = 250;
@@ -27,6 +27,28 @@ namespace PopAndProfit
         public IReadOnlyList<MilestoneDefinition> Milestones => milestones;
         public GameStatistics Statistics => economy == null ? null : economy.Statistics;
         public GameEconomy Economy => economy;
+
+        internal string[] CaptureRewardedIdentifiers()
+        {
+            var identifiers = new string[rewardedIdentifiers.Count];
+            rewardedIdentifiers.CopyTo(identifiers);
+            Array.Sort(identifiers, StringComparer.Ordinal);
+            return identifiers;
+        }
+
+        internal void RestoreRewardedIdentifiers(string[] identifiers)
+        {
+            rewardedIdentifiers.Clear();
+            if (identifiers != null)
+            {
+                rewardedIdentifiers.UnionWith(identifiers);
+            }
+            foreach (var milestone in milestones)
+            {
+                milestone?.RestoreCompletion(rewardedIdentifiers.Contains(milestone.Identifier));
+            }
+            OnChanged?.Invoke();
+        }
 
         public bool TryGetEquipmentUnlockProgress(EquipmentKind kind, out decimal progress, out int target)
         {
@@ -111,12 +133,12 @@ namespace PopAndProfit
         {
             switch (kind)
             {
-                case EquipmentKind.Opener: return $"Submit {Mathf.Max(0, openerRequiredSubmissions)} codes";
-                case EquipmentKind.Scanner: return $"Submit {Mathf.Max(0, scannerRequiredSubmissions)} codes (manual submissions count)";
-                case EquipmentKind.Hopper: return $"Automatically open {Mathf.Max(0, hopperRequiredAutomaticOpenings)} containers";
-                case EquipmentKind.Recycler: return $"Recycle {Mathf.Max(0, recyclerRequiredRecycling)} containers";
-                case EquipmentKind.Conveyor: return "Available from the start";
-                default: return "Unknown equipment";
+                case EquipmentKind.Opener: return $"Перевірити {Mathf.Max(0, openerRequiredSubmissions)} кодів";
+                case EquipmentKind.Scanner: return $"Перевірити {Mathf.Max(0, scannerRequiredSubmissions)} кодів (включно з ручними)";
+                case EquipmentKind.Hopper: return $"Автоматично відкрити {Mathf.Max(0, hopperRequiredAutomaticOpenings)} одиниць";
+                case EquipmentKind.Recycler: return $"Переробити {Mathf.Max(0, recyclerRequiredRecycling)} одиниць";
+                case EquipmentKind.Conveyor: return "Доступно від початку";
+                default: return "Невідоме обладнання";
             }
         }
 
@@ -148,6 +170,7 @@ namespace PopAndProfit
                         if (rewardedIdentifiers.Add(milestone.Identifier))
                         {
                             economy.Wallet.Credit(milestone.Reward);
+                            economy.Statistics.RecordMilestoneReward(milestone.Reward);
                             OnMilestoneCompleted?.Invoke(milestone);
                         }
                     }

@@ -68,8 +68,8 @@ namespace PopAndProfit
         }
         public ConveyorSegment TryPlace(Vector3 position, Quaternion orientation, ConveyorShape shape)
         {
-            if (equipmentShop != null) { ShowFeedback("Purchase and place conveyors through the Automation shop."); return null; }
-            if (!CanPlace(position, orientation)) { ShowFeedback("BLOCKED / Clear this floor cell"); return null; }
+            if (equipmentShop != null) { ShowFeedback("Придбайте конвеєр у розділі «Обладнання»."); return null; }
+            if (!CanPlace(position, orientation)) { ShowFeedback("ЗАБЛОКОВАНО / Звільніть клітинку"); return null; }
             GameObject root = CreateVisual(shape, false);
             root.transform.SetParent(conveyorRoot, false);
             root.transform.SetPositionAndRotation(position, orientation);
@@ -79,17 +79,17 @@ namespace PopAndProfit
             ConveyorSegment segment = root.AddComponent<ConveyorSegment>();
             segment.Configure(shape, gridSize, conveyorSpeed, surfaceHeight);
             if (!root.TryGetComponent<MachineAudio>(out _)) root.AddComponent<MachineAudio>();
-            ShowFeedback("CONVEYOR PLACED / Arrows show flow");
+            ShowFeedback("КОНВЕЄР ВСТАНОВЛЕНО / Стрілки вказують напрямок");
             return segment;
         }
         public bool TryRemove(ConveyorSegment segment)
         {
-            if (equipmentShop != null) { ShowFeedback("Use the machine Move action to reposition purchased conveyors."); return false; }
+            if (equipmentShop != null) { ShowFeedback("Щоб перемістити конвеєр, виберіть «Перемістити»."); return false; }
             if (segment == null) { return false; }
-            if (segment.IsOccupied) { ShowFeedback("IN USE / Collect downstream output before removing"); return false; }
+            if (segment.IsOccupied) { ShowFeedback("ЗАЙНЯТО / Спочатку звільніть вихід"); return false; }
             segment.gameObject.SetActive(false);
             Destroy(segment.gameObject);
-            ShowFeedback("EMPTY CONVEYOR REMOVED");
+            ShowFeedback("ПОРОЖНІЙ КОНВЕЄР ПРИБРАНО");
             return true;
         }
         private void Update()
@@ -122,8 +122,8 @@ namespace PopAndProfit
             preview.SetActive(hitFloor);
             preview.transform.SetPositionAndRotation(position, orientation);
             foreach (MeshRenderer renderer in previewRenderers) { renderer.sharedMaterial = valid ? validPreviewMaterial : invalidPreviewMaterial; }
-            string shapeName = selectedShape == ConveyorShape.Straight ? "STRAIGHT" : selectedShape == ConveyorShape.RightCorner ? "RIGHT CORNER" : "LEFT CORNER";
-            Feedback = "BUILD / " + shapeName + " / " + (valid ? "LMB PLACE" : "AIM AT CLEAR FLOOR") + " / R ROTATE / C SHAPE / RMB REMOVE EMPTY / B or ESC EXIT";
+            string shapeName = selectedShape == ConveyorShape.Straight ? "ПРЯМО" : selectedShape == ConveyorShape.RightCorner ? "ПРАВОРУЧ" : "ЛІВОРУЧ";
+            Feedback = "БУДІВНИЦТВО / " + shapeName + " / " + (valid ? "ЛКМ · ВСТАНОВИТИ" : "ВКАЖІТЬ ВІЛЬНЕ МІСЦЕ") + " / R · ПОВОРОТ / C · ФОРМА / ПКМ · ПРИБРАТИ / B або ESC · ВИХІД";
             if (Time.time < feedbackUntil) { Feedback = actionFeedback + "\n" + Feedback; }
             if (Time.frameCount <= changedFrame || Mouse.current == null) { return; }
             if (Mouse.current.leftButton.wasPressedThisFrame && valid) { TryPlace(position, orientation, selectedShape); }

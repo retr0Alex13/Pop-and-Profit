@@ -12,20 +12,51 @@ namespace PopAndProfit
         [SerializeField] private GameEconomy economy;
         [SerializeField] private PlayerInventory inventory;
         [SerializeField] private PlayerMovement movement;
+        private static readonly int[] MultiSizes = { 1, 2, 3, 4, 6 };
+        private static readonly int[] MultiPrices = { 50, 150, 300, 600 };
+        private int multiLevel;
+        internal bool HasPurchasedUpgrade => multiLevel > 0 || levels[0] > 0 || levels[1] > 0 || levels[2] > 0;
+        public bool IsCampaign => rules != null && rules.V3;
+        public bool CanIncreaseBatch => multiLevel < MultiPrices.Length &&
+            MultiSizes[multiLevel + 1] <= GetValue(UpgradeType.CarryCapacity, rules.MaximumUpgradeLevel);
+        public string MultiTitle => CanIncreaseBatch ? $"Одночасно ×{MultiSizes[multiLevel + 1]} / ${MultiPrices[multiLevel]}" :
+            $"Одночасно ×{MultiSizes[multiLevel]} / MAX";
+        public void BuyMulti()
+        {
+            if (!IsCampaign || !CanIncreaseBatch) return;
+            int price = MultiPrices[multiLevel];
+            if (!economy.Wallet.TrySpend(price))
+            {
+                Feedback = "Бракує коштів на одночасне відкривання.";
+                return;
+            }
+            multiLevel++;
+            economy.Statistics.RecordUpgradePurchase(price);
+            Apply();
+            Feedback = "Одночасне відкривання доступне. Tab — перемикати коди.";
+        }
+        public void BuyMemory(HandheldCodeScanner scanner)
+        {
+            Feedback = scanner == null ? "Придбайте сканер у розділі «Інструменти»." :
+                scanner.UpgradeMemory() ? "Сканер покращено." : "Покращення недоступне або бракує коштів.";
+        }
         private readonly int[] levels = new int[3];
-        public string Feedback { get; private set; } = "Upgrades apply immediately. Each has three levels.";
+        public string Feedback { get; private set; } = "Покращення діють одразу.";
         public int GetLevel(UpgradeType type)
         {
             return levels[(int)type];
         }
         public int GetPrice(UpgradeType type)
         {
-            return rules.GetUpgradePrice(GetLevel(type));
+            return type == UpgradeType.OpeningSpeed ? rules.OpeningPrice(GetLevel(type)) : rules.GetUpgradePrice(GetLevel(type));
         }
         public bool IsMaximum(UpgradeType type)
         {
-            return GetLevel(type) >= rules.MaximumUpgradeLevel;
+            return GetLevel(type) >= (type == UpgradeType.OpeningSpeed ? MaximumOpeningLevel : rules.MaximumUpgradeLevel);
         }
+        public int MaximumOpeningLevel => rules.MaximumOpeningLevel;
+        public float OpeningSeconds(ContainerType type, int level) => rules.OpeningSeconds(type, level);
+
         public float GetValue(UpgradeType type, int level)
         {
             switch (type)
@@ -35,7 +66,7 @@ namespace PopAndProfit
                 case UpgradeType.MovementSpeed:
                     return rules.BaseMovementSpeed + level * rules.MovementIncrease;
                 default:
-                    return rules.BaseOpeningDuration / (1f + level * rules.OpeningIncrease);
+                    return OpeningSeconds(ContainerType.Bottle, level);
             }
         }
         private void Start()
@@ -46,27 +77,50 @@ namespace PopAndProfit
         {
             if (IsMaximum(type))
             {
-                Feedback = "This upgrade is at maximum level.";
+                Feedback = "Досягнуто максимального рівня.";
                 return false;
             }
-            if (!economy.Wallet.TrySpend(GetPrice(type)))
+            int price = GetPrice(type);
+            if (!economy.Wallet.TrySpend(price))
             {
-                Feedback = "Not enough money for this upgrade.";
+                Feedback = "Недостатньо коштів.";
                 return false;
             }
             levels[(int)type]++;
+            economy.Statistics.RecordUpgradePurchase(price);
             Apply();
-            Feedback = "Upgrade purchased and applied.";
+            Feedback = "Покращення застосовано.";
             return true;
         }
+        internal int[] CaptureLevels() => (int[])levels.Clone();
+        internal int MultiOpeningLevel => multiLevel;
+
+        internal int SavedCapacity(int[] savedLevels) =>
+            rules.BaseCarryCapacity + savedLevels[(int)UpgradeType.CarryCapacity] * rules.CarryIncrease;
+
+        internal bool CanRestore(int[] savedLevels, int savedMulti)
+        {
+            return savedLevels != null && savedLevels.Length == levels.Length &&
+                savedLevels[0] >= 0 && savedLevels[0] <= rules.MaximumUpgradeLevel &&
+                savedLevels[1] >= 0 && savedLevels[1] <= rules.MaximumUpgradeLevel &&
+                savedLevels[2] >= 0 && savedLevels[2] <= rules.MaximumOpeningLevel &&
+                savedMulti >= 0 && savedMulti < MultiSizes.Length;
+        }
+
+        internal void RestoreState(int[] savedLevels, int savedMulti)
+        {
+            System.Array.Copy(savedLevels, levels, levels.Length);
+            multiLevel = savedMulti;
+            Apply();
+        }
+
         private void Apply()
         {
+            int openingLevel = GetLevel(UpgradeType.OpeningSpeed);
+            inventory.ConfigureBatch(rules, MultiSizes[multiLevel], openingLevel);
             inventory.SetCapacity(rules.BaseCarryCapacity + GetLevel(UpgradeType.CarryCapacity) * rules.CarryIncrease);
             movement.SetMovementSpeed(rules.BaseMovementSpeed + GetLevel(UpgradeType.MovementSpeed) * rules.MovementIncrease);
-            inventory.SetOpeningDuration(rules.BaseOpeningDuration / (1f + GetLevel(UpgradeType.OpeningSpeed) * rules.OpeningIncrease));
+            inventory.SetOpeningDuration(OpeningSeconds(ContainerType.Bottle, openingLevel));
         }
     }
 }
-
-
-

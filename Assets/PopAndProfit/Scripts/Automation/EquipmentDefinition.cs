@@ -12,6 +12,7 @@ namespace PopAndProfit
         [SerializeField] private GameObject prefab;
         [SerializeField] private Vector3 placementSize = new Vector3(1f, 1.1f, 1f);
         [SerializeField] private Vector3 placementCenter = new Vector3(0f, .55f, 0f);
+        public string DefinitionId => "equipment." + kind;
         public EquipmentKind Kind => kind;
         public string DisplayName => string.IsNullOrWhiteSpace(displayName) ? name : displayName;
         public string Description => description;

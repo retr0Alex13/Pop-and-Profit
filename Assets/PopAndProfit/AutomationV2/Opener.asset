@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Opener
   m_EditorClassIdentifier: Assembly-CSharp::PopAndProfit.EquipmentDefinition
   kind: 0
-  displayName: Automatic Bottle Opener
-  description: Opens sealed bottles and cans; outputs empties with readable codes.
+  displayName: Відкривач
+  description: Відкриває напої та видає тару з кодами.
   price: 250
   prefab: {fileID: 9042461932217977197, guid: 52d6925a19052ee41a71379aa908686c, type: 3}
   placementSize: {x: 2, y: 2.64, z: 2}

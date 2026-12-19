@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Recycler
   m_EditorClassIdentifier: Assembly-CSharp::PopAndProfit.EquipmentDefinition
   kind: 4
-  displayName: Bottle Recycler
-  description: Recycles empty bottles and cans using the existing refunds.
+  displayName: Переробник
+  description: Переробляє порожню тару й повертає кошти.
   price: 300
   prefab: {fileID: 455030591975520313, guid: a18142d1e0a503d4f903f8beaaf0fd05, type: 3}
   placementSize: {x: 2, y: 2.2, z: 2}

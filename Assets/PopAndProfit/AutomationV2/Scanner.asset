@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Scanner
   m_EditorClassIdentifier: Assembly-CSharp::PopAndProfit.EquipmentDefinition
   kind: 1
-  displayName: Automatic Code Scanner
-  description: Reads and submits codes, then passes empty containers onward.
+  displayName: Сканер кодів
+  description: Перевіряє коди й передає порожню тару далі.
   price: 400
   prefab: {fileID: 552730205011049389, guid: 2ea1c026bab7a7b4da6c82d6223ccfaa, type: 3}
   placementSize: {x: 2, y: 2.64, z: 2}

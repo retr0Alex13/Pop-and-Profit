@@ -25,24 +25,53 @@ namespace PopAndProfit
         public Vector3 OutputDirection => outputDock.right;
         private bool blocked;
         public MachineStatus Status => Count == 0 ? MachineStatus.WaitingForInput : blocked ? MachineStatus.OutputBlocked : Count >= Capacity ? MachineStatus.StorageFull : MachineStatus.Working;
-        public string Prompt => "Load 1 held sealed bottle or can (" + Count + "/" + Capacity + ")";
+        public string MissingModule(ContainerType type)
+        {
+            if (outputDock == null) return null;
+            var opener = ConveyorConnections.Destination(OutputPosition, OutputDirection) as ContainerOpeningMachine;
+            return opener != null && !opener.Supports(type) ? ContainerOpeningMachine.ModuleHint(type) : null;
+        }
+        public string BlockReason => Count > 0 ? MissingModule(bottles[0].ContainerType) : null;
+        public string Prompt => BlockReason ?? (inventory != null && inventory.ActiveBottle != null ? MissingModule(inventory.ActiveBottle.ContainerType) : null)
+            ?? $"Завантажити закриту тару з рук ({Count}/{Capacity})";
+        public bool Recover()
+        {
+            if (Count == 0 || inventory == null) return false;
+            var slot = bottles[0].transform.parent;
+            if (!inventory.TryPickUp(bottles[0])) return false;
+            bottles.RemoveAt(0);
+            Destroy(slot.gameObject);
+            elapsed = 0f;
+            ArrangeStock();
+            return true;
+        }
         public string Feedback => Status.ToString();
-        public void Configure(PlayerInventory playerInventory, GameEconomy gameEconomy) { inventory = playerInventory; economy = gameEconomy; }
+        public void Configure(PlayerInventory playerInventory, GameEconomy gameEconomy)
+        {
+            inventory = playerInventory;
+            economy = gameEconomy;
+            upgrades = MachineUpgrades.Bind(this, economy, EquipmentKind.Hopper, ApplyUpgrades);
+        }
+
+        private void ApplyUpgrades(GlobalUpgrades campaign)
+        {
+            Upgrades.ApplyProcessing(UpgradeId.HopperSpeed, ref elapsed, UpgradeId.HopperCapacity);
+        }
         public void Interact() { LoadFromInventory(); }
         public int LoadFromInventory() { return LoadFromInventory(inventory); }
         public int LoadFromInventory(PlayerInventory source)
         {
-            if (!isActiveAndEnabled || source == null || Count >= Capacity || source.ActiveBottle == null || source.ActiveBottle.IsOpened) { return 0; }
+            if (!isActiveAndEnabled || source == null || source.IsOpening || Count >= Capacity || !CanReceive(source.ActiveBottle)) { return 0; }
             Bottle bottle = source.RemoveActive();
             if (TryReceive(bottle)) { return 1; }
             if (!source.TryPickUp(bottle)) { bottle.Drop(InputPosition); }
             return 0;
         }
-        public bool CanReceive(Bottle bottle) => isActiveAndEnabled && bottle != null && !bottle.IsOpened && Count < Capacity && !bottles.Contains(bottle);
+        public bool CanReceive(Bottle bottle) => isActiveAndEnabled && bottle != null && !bottle.IsOpened && Count < Capacity && !bottles.Contains(bottle) && MissingModule(bottle.ContainerType) == null;
         public bool TryReceive(Bottle bottle)
         {
             if (!CanReceive(bottle)) { return false; }
-            var slot = new GameObject("Loaded container").transform;
+            var slot = new GameObject("Тару завантажено").transform;
             slot.SetParent(transform, false);
             bottle.Dock(slot);
             bottle.gameObject.SetActive(true);
@@ -65,13 +94,37 @@ namespace PopAndProfit
                 slot.localScale = Vector3.one * (spacing / .31f);
             }
         }
+        internal void CaptureState(MachineSnapshot state)
+        {
+            state.stock = bottles.FindAll(bottle => bottle != null).ConvertAll(DockedStock.Capture).ToArray();
+            state.elapsed = elapsed;
+            state.blocked = blocked;
+        }
+
+        internal void RestoreState(MachineSnapshot state, System.Collections.Generic.Dictionary<string, Bottle> world)
+        {
+            elapsed = state.elapsed;
+            blocked = state.blocked;
+            foreach (DockedStock savedStock in state.stock)
+            {
+                Bottle bottle = world[savedStock.code];
+                savedStock.Dock(bottle, transform, "Тару завантажено");
+                bottles.Add(bottle);
+            }
+        }
+
         private void OnEnable() { ConveyorConnections.Register(this); }
         private void OnDisable() { ConveyorConnections.Unregister(this); }
         private void Update()
         {
+            if (Time.timeScale == 0f)
+            {
+                return;
+            }
+
             bottles.RemoveAll(bottle => bottle == null);
             if (Count == 0) { elapsed = 0f; return; }
-            if (outputDock == null) { blocked = true; return; }
+            if (outputDock == null || BlockReason != null) { blocked = true; return; }
             var next = ConveyorConnections.ReadyReceiver(OutputPosition, OutputDirection, this, bottles[0]);
             blocked = next == null;
             if (blocked) return;

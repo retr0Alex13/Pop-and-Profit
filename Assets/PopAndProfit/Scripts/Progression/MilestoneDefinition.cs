@@ -38,7 +38,9 @@ namespace PopAndProfit
 
         internal void Complete()
         {
-            IsCompleted = true;
+            RestoreCompletion(true);
         }
+
+        internal void RestoreCompletion(bool completed) => IsCompleted = completed;
     }
 }

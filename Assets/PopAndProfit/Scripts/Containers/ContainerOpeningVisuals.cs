@@ -25,7 +25,7 @@ namespace PopAndProfit
                 restPosition = cap.localPosition;
                 restRotation = cap.localRotation;
             }
-            inventory = FindFirstObjectByType<PlayerInventory>();
+            inventory = FindAnyObjectByType<PlayerInventory>();
         }
 
         private void OnEnable()
@@ -57,8 +57,14 @@ namespace PopAndProfit
 
         public void SetProgress(float progress, float duration, bool automatic)
         {
-            if (cap == null || container.IsOpened || container.ContainerType == ContainerType.TinCan)
+            if (cap == null || container.IsOpened) return;
+            if (container.ContainerType != ContainerType.Bottle)
             {
+                if (automatic) return;
+                float lift = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.45f, 1f, progress));
+                float angle = container.ContainerType == ContainerType.TinCan ? 42f : 14f;
+                cap.localRotation = restRotation * Quaternion.Euler(angle * lift, 0, 0);
+                cap.localPosition = restPosition + Vector3.up * (.014f * lift);
                 return;
             }
             SetCapTwist(progress);
